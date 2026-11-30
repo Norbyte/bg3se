@@ -876,7 +876,8 @@ struct TLShotComponent : public TLBaseComponent
     Guid CompanionCameraA;
     Guid CompanionCameraB;
     Guid CompanionCameraC;
-    HashMap<Guid, Array<uint32_t>> VTPrefetchData;
+    uint8_t field_F8;
+    [[bg3::hidden]] HashMap<Guid, Array<uint32_t>> VTPrefetchData;
 };
 
 struct TLShotHoldPreviousComponent : public TLBaseComponent
