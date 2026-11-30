@@ -549,6 +549,7 @@
     <ClInclude Include="Extender\Shared\APIExports.h" />
     <ClInclude Include="Extender\Shared\API.h" />
     <ClInclude Include="Extender\Shared\FilesystemHelpers.inl" />
+    <ClInclude Include="Extender\Client\IMGUI\DrawList.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="BG3Extender.rc" />
@@ -860,6 +861,7 @@
     <None Include="Extender\Shared\API.inl">
       <Filter>Extender\Shared</Filter>
     </None>
+    <None Include="Extender\Client\IMGUI\DrawList.inl" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="GameDefinitions">

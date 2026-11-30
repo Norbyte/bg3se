@@ -2,6 +2,7 @@
 
 #include <Extender/Client/IMGUI/IMGUI.h>
 #include <Extender/Client/IMGUI/Objects.h>
+#include <Extender/Client/IMGUI/DrawList.h>
 #include <Extender/Client/ExtensionStateClient.h>
 #include <CoreLib/Wrappers.h>
 
@@ -12,6 +13,7 @@
 
 #include <Extender/Client/IMGUI/Vulkan.inl>
 #include <Extender/Client/IMGUI/DX11.inl>
+#include <Extender/Client/IMGUI/DrawList.inl>
 #include <Lua/Shared/LuaMethodCallHelpers.h>
 
 BEGIN_NS(extui)
@@ -27,11 +29,27 @@ void DrawingContext::PopScaling()
     Scaling = ScalingStack.pop_last();
 }
 
+ImageReference::ImageReference()
+{}
+
 ImageReference::~ImageReference()
 {
     if (TextureHandle) {
         gExtender->IMGUI().UnregisterTexture(TextureHandle, TextureResource);
     }
+}
+
+ImageReference::ImageReference(ImageReference&& o)
+    : Size(o.Size),
+    UV0(o.UV0),
+    UV1(o.UV1),
+    TextureResource(std::move(o.TextureResource)),
+    Icon(std::move(o.Icon)),
+    TextureHandle(o.TextureHandle),
+    TextureId(o.TextureId)
+{
+    o.TextureHandle = 0;
+    o.TextureId = 0;
 }
 
 bool ImageReference::Bind(FixedString const& iconOrTexture)
@@ -752,6 +770,12 @@ lua::ImguiHandle TreeParent::AddColorPicker(char const* label, std::optional<glm
 lua::ImguiHandle TreeParent::AddProgressBar()
 {
     return AddChild<ProgressBar>();
+}
+
+
+lua::ImguiHandle TreeParent::AddCustomDraw()
+{
+    return AddChild<CustomDraw>();
 }
 
 
@@ -1704,6 +1728,43 @@ void ProgressBar::StyledRender(DrawingContext& context)
 }
 
 
+void CustomDraw::StyledRender(DrawingContext& context)
+{
+    ImGuiWindow* window = ImGui::GetCurrentWindow();
+    if (window->SkipItems || !drawList_) {
+        return;
+    }
+
+    auto avail = ImGui::GetContentRegionAvail();
+    ImVec2 size(
+        Size.x >= .0f ? context.Scale(Size.x) : avail.x,
+        Size.y >= .0f ? context.Scale(Size.y) : avail.y
+    );
+
+    ImGuiContext& g = *GImGui;
+
+    ImVec2 pos = window->DC.CursorPos;
+    ImRect bb(pos, ImVec2(pos.x + size.x, pos.y + size.y));
+    ImGui::ItemSize(size, g.Style.FramePadding.y);
+    if (!ImGui::ItemAdd(bb, 0)) {
+        return;
+    }
+
+    window->DrawList->PushClipRect(bb.GetTL(), bb.GetBR());
+    drawList_->Execute(window->DrawList, &gExtender->IMGUI(), gExtender->IMGUI().GetScale(), bb);
+    window->DrawList->PopClipRect();
+}
+
+DrawList* CustomDraw::CreateDrawList()
+{
+    if (!drawList_) {
+        auto list = new DrawList(*(DrawListManager*)nullptr); // FIXME
+        drawList_ = DrawListRef(list);
+    }
+
+    return &*drawList_;
+}
+
 IMGUIObjectPoolInterface::~IMGUIObjectPoolInterface() {}
 
 IMGUIObjectManager::IMGUIObjectManager(lua::State& state)
@@ -1757,6 +1818,7 @@ IMGUIObjectManager::IMGUIObjectManager(lua::State& state)
     pools_[(unsigned)IMGUIObjectType::ColorPicker] = std::make_unique<IMGUIObjectPool<ColorPicker>>();
 
     pools_[(unsigned)IMGUIObjectType::ProgressBar] = std::make_unique<IMGUIObjectPool<ProgressBar>>();
+    pools_[(unsigned)IMGUIObjectType::CustomDraw] = std::make_unique<IMGUIObjectPool<CustomDraw>>();
 }
 
 IMGUIObjectManager::~IMGUIObjectManager()

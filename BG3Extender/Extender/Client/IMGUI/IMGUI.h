@@ -71,6 +71,11 @@ public:
         return initialized_;
     }
 
+    inline float GetScale() const
+    {
+        return scale_;
+    }
+
     void EnableHooks();
     void DisableHooks();
 

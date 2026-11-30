@@ -2,6 +2,7 @@
 
 #include <Extender/Client/IMGUI/IMGUI.h>
 #include <Extender/Client/IMGUI/Backends.h>
+#include <Extender/Client/IMGUI/DrawList.h>
 #include <Lua/LuaHelpers.h>
 #include <imgui.h>
 
@@ -68,7 +69,9 @@ enum class IMGUIObjectType : uint8_t
     ColorEdit,
     ColorPicker,
     ProgressBar,
-    Max = ProgressBar
+
+    CustomDraw,
+    Max = CustomDraw
 };
 
 struct DrawingContext
@@ -108,10 +111,17 @@ struct DrawingContext
     }
 };
 
-struct ImageReference : Noncopyable<ImageReference>
+struct ImageReference
 {
 public:
+    ImageReference();
     ~ImageReference();
+
+    ImageReference(ImageReference const&) = delete;
+    ImageReference(ImageReference&&);
+
+    ImageReference& operator = (ImageReference const&) = delete;
+    ImageReference& operator = (ImageReference&&) = delete;
 
     bool Bind(FixedString const& iconOrTexture);
     bool BindTexture(FixedString const& textureUuid);
@@ -285,6 +295,8 @@ public:
     lua::ImguiHandle AddColorPicker(char const* label, std::optional<glm::vec3> value);
 
     lua::ImguiHandle AddProgressBar();
+
+    lua::ImguiHandle AddCustomDraw();
 
     bool RemoveChild(lua::ImguiHandle child);
     bool DetachChild(lua::ImguiHandle child);
@@ -962,6 +974,22 @@ public:
     float Value{ 0.0f };
     glm::vec2 Size{ 0.0f };
     STDString Overlay;
+};
+
+
+struct CustomDraw : public StyledRenderable
+{
+public:
+    DECL_UI_TYPE(CustomDraw)
+
+    void StyledRender(DrawingContext& context) override;
+
+    DrawList* CreateDrawList();
+
+    glm::vec2 Size{ -1.0f };
+
+private:
+    DrawListRef drawList_;
 };
 
 

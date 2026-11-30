@@ -138,6 +138,7 @@ $(SolutionDir)x64\Release\ResourceBundler.exe "$(ProjectDir)LuaScripts" "$(Proje
     <ClInclude Include="Extender\Client\ClientNetworking.h" />
     <ClInclude Include="Extender\Client\ExtensionStateClient.h" />
     <ClInclude Include="Extender\Client\IMGUI\Backends.h" />
+    <ClInclude Include="Extender\Client\IMGUI\DrawList.h" />
     <ClInclude Include="Extender\Client\IMGUI\IMGUIShared.h" />
     <ClInclude Include="Extender\Client\IMGUI\Objects.h" />
     <ClInclude Include="Extender\Client\ScriptExtenderClient.h" />
@@ -387,6 +388,7 @@ $(SolutionDir)x64\Release\ResourceBundler.exe "$(ProjectDir)LuaScripts" "$(Proje
     <ClCompile Include="Extender\Client\ScriptExtenderClient.cpp" />
     <ClCompile Include="Extender\ScriptExtender.cpp" />
     <ClCompile Include="Extender\Server\ScriptExtenderServer.cpp" />
+    <None Include="Extender\Client\IMGUI\DrawList.inl" />
     <None Include="Extender\Server\ServerNetworking.inl">
       <FileType>Document</FileType>
     </None>

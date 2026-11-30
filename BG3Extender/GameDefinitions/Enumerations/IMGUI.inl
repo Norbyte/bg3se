@@ -783,3 +783,30 @@ BEGIN_BITMASK(GuiDebugToolFlags, uint32_t)
     EV(StyleEditor, 16)
     EV(ItemPicker, 32)
 END_ENUM()
+
+BEGIN_BITMASK(GuiDrawFlags, uint32_t)
+    EV(RoundTopLeft, (uint32_t)ImDrawFlags_RoundTopLeft)
+    EV(RoundTopRight, (uint32_t)ImDrawFlags_RoundTopRight)
+    EV(RoundBottomLeft, (uint32_t)ImDrawFlags_RoundBottomLeft)
+    EV(RoundBottomRight, (uint32_t)ImDrawFlags_RoundBottomRight)
+    EV(RoundAll, (uint32_t)ImDrawFlags_RoundAll)
+
+    // Stroke Options
+    EV(Closed, (uint32_t)ImDrawFlags_Closed)
+    EV(JoinMiter, (uint32_t)ImDrawFlags_JoinMiter)
+    EV(CapSquare, (uint32_t)ImDrawFlags_CapSquare)
+
+    // Stroke Ends
+    EV(AAFill, (uint32_t)ImDrawFlags_AAFill)
+    EV(AALines, (uint32_t)ImDrawFlags_AALines)
+    EV(AALineEnds, (uint32_t)ImDrawFlags_AALineEnds)
+
+    // Stroke Position
+    EV(StrokeInside, (uint32_t)ImDrawFlags_StrokeInside)
+    EV(StrokeCenter, (uint32_t)ImDrawFlags_StrokeCenter)
+    EV(StrokeCenterBiased, (uint32_t)ImDrawFlags_StrokeCenterBiased)
+    EV(StrokeOutside, (uint32_t)ImDrawFlags_StrokeOutside)
+
+    // Other Options
+    EV(TextNoPixelSnap, (uint32_t)ImDrawFlags_TextNoPixelSnap)
+END_ENUM()
