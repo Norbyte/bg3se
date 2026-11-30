@@ -960,29 +960,19 @@ struct TLVoiceComponent : public TLBaseComponent
 {
     bg3se::Guid DialogNodeId;
     bg3se::Guid ReferenceId;
-    uint8_t FaceType;
-    __int8 field_a1;
-    __int16 field_a2;
-    __int32 field_a4;
     double LeftBuffer;
-    bool HoldMocap;
-    bool DisableMocap;
-    bool IsAliased;
-    bool IsMirrored;
-    __int32 field_b4;
     double PerformanceFade;
     double FadeIn;
     double FadeOut;
     double FadeInOffset;
     double FadeOutOffset;
-    __int64 field_e0;
-    uint8_t PerformanceDriftType;
-    __int8 field_e9;
-    __int16 field_ea;
-    __int32 field_ec;
+    uint64_t field_B8;
     double HeadPitchCorrection;
     double HeadYawCorrection;
     double HeadRollCorrection;
+    uint8_t PerformanceDriftType;
+    uint8_t FaceType;
+    uint8_t Flags;
 };
 
 
