@@ -296,7 +296,7 @@ public:
 
     lua::ImguiHandle AddProgressBar();
 
-    lua::ImguiHandle AddCustomDraw();
+    lua::ImguiHandle AddCustomDraw(std::optional<glm::vec2> size, std::optional<DrawList*> drawList);
 
     bool RemoveChild(lua::ImguiHandle child);
     bool DetachChild(lua::ImguiHandle child);
@@ -985,6 +985,8 @@ public:
     void StyledRender(DrawingContext& context) override;
 
     DrawList* CreateDrawList();
+    DrawList* GetDrawList();
+    void SetDrawList(DrawList*);
 
     glm::vec2 Size{ -1.0f };
 
@@ -1068,6 +1070,11 @@ public:
         return eventQueue_;
     }
 
+    inline DrawListManager& GetDrawLists()
+    {
+        return drawLists_;
+    }
+
     template <class T>
     T* CreateRenderable()
     {
@@ -1087,6 +1094,7 @@ private:
     Array<HandleType> windows_;
     GuiDebugToolFlags debugTools_{ 0 };
     lua::DeferredLuaDelegateQueue eventQueue_;
+    DrawListManager drawLists_;
 };
 
 END_NS()

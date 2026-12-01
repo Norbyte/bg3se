@@ -58,6 +58,16 @@ glm::ivec2 GetViewportSize()
     return gExtender->IMGUI().GetViewportSize();
 }
 
+std::optional<glm::vec2> MeasureTextSize(StringView text, std::optional<FixedString> font, std::optional<float> size, std::optional<float> wrapWidth)
+{
+    if (!gExtender->IMGUI().WasUIInitialized()) {
+        ERR("MeasureTextSize() called before IMGUI was initialized!");
+        return {};
+    }
+
+    return gExtender->IMGUI().MeasureText(text, font.value_or(FixedString{}), size.value_or(0.0f), wrapWidth.value_or(0.0f));
+}
+
 void RegisterIMGUILib()
 {
     DECLARE_MODULE(IMGUI, Client)
@@ -70,6 +80,7 @@ void RegisterIMGUILib()
     MODULE_FUNCTION(SetUIScaleMultiplier)
     MODULE_FUNCTION(SetFontScaleMultiplier)
     MODULE_FUNCTION(GetViewportSize)
+    MODULE_FUNCTION(MeasureTextSize)
     END_MODULE()
 }
 

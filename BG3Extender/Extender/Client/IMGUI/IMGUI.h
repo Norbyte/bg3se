@@ -10,6 +10,11 @@ inline ImVec2 ToImVec(glm::vec2 const& v)
     return ImVec2(v.x, v.y);
 }
 
+inline std::optional<ImVec2> ToImVecOpt(std::optional<glm::vec2> const& v)
+{
+    return v ? ImVec2(v->x, v->y) : std::optional<ImVec2>{};
+}
+
 inline ImVec4 ToImVec(glm::vec4 const& v)
 {
     return ImVec4(v.x, v.y, v.z, v.w);
@@ -88,6 +93,7 @@ public:
     std::optional<ImTextureID> BindTexture(TextureOpaqueHandle opaqueHandle);
     bool LoadFont(FixedString const& name, char const* path, float size);
     FontData* GetFont(FixedString const& name);
+    std::optional<glm::vec2> MeasureText(StringView text, FixedString const& font, float size, float wrapWidth);
     void SetScale(float scale);
     void SetUIScaleMultiplier(float scale);
     void SetFontScaleMultiplier(float scale);

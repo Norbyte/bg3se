@@ -773,9 +773,19 @@ lua::ImguiHandle TreeParent::AddProgressBar()
 }
 
 
-lua::ImguiHandle TreeParent::AddCustomDraw()
+lua::ImguiHandle TreeParent::AddCustomDraw(std::optional<glm::vec2> size, std::optional<DrawList*> drawList)
 {
-    return AddChild<CustomDraw>();
+    auto draw = AddChild<CustomDraw>();
+
+    if (size) {
+        draw->Size = *size;
+    }
+
+    if (drawList) {
+        draw->SetDrawList(*drawList);
+    }
+
+    return draw;
 }
 
 
@@ -1750,7 +1760,7 @@ void CustomDraw::StyledRender(DrawingContext& context)
         return;
     }
 
-    window->DrawList->PushClipRect(bb.GetTL(), bb.GetBR());
+    window->DrawList->PushClipRect(bb.GetTL(), bb.GetBR(), true);
     drawList_->Execute(window->DrawList, &gExtender->IMGUI(), gExtender->IMGUI().GetScale(), bb);
     window->DrawList->PopClipRect();
 }
@@ -1758,11 +1768,28 @@ void CustomDraw::StyledRender(DrawingContext& context)
 DrawList* CustomDraw::CreateDrawList()
 {
     if (!drawList_) {
-        auto list = new DrawList(*(DrawListManager*)nullptr); // FIXME
-        drawList_ = DrawListRef(list);
+        drawList_ = Manager->GetDrawLists().Create();
     }
 
     return &*drawList_;
+}
+
+DrawList* CustomDraw::GetDrawList()
+{
+    if (drawList_) {
+        return &*drawList_;
+    } else {
+        return nullptr;
+    }
+}
+
+void CustomDraw::SetDrawList(DrawList* list)
+{
+    if (list) {
+        drawList_ = DrawListRef(list);
+    } else {
+        drawList_ = DrawListRef{};
+    }
 }
 
 IMGUIObjectPoolInterface::~IMGUIObjectPoolInterface() {}
@@ -1908,6 +1935,7 @@ void IMGUIObjectManager::ClientUpdate()
 {
     OPTICK_EVENT();
     eventQueue_.Flush();
+    drawLists_.Update();
 }
 
 void IMGUIObjectManager::Clear()
@@ -2097,6 +2125,51 @@ bool IMGUIManager::LoadFont(FontData& request)
 IMGUIManager::FontData* IMGUIManager::GetFont(FixedString const& name)
 {
     return fonts_.try_get(name);
+}
+
+// Measures text the same way DrawList Text() draws it; sizes and the result are in unscaled UI units
+std::optional<glm::vec2> IMGUIManager::MeasureText(StringView text, FixedString const& fontName, float size, float wrapWidth)
+{
+    FontData* fontData{ nullptr };
+    ImFont* font{ nullptr };
+    if (fontName) {
+        fontData = GetFont(fontName);
+        if (!fontData || !fontData->Font) {
+            ERR("Font '%s' is not loaded", fontName.GetString());
+            return {};
+        }
+
+        font = fontData->Font;
+    } else {
+        fontData = GetFont(GFS.strMedium);
+        if (fontData && fontData->Font) {
+            font = fontData->Font;
+        } else {
+            font = ImGui::GetIO().FontDefault;
+            if (!font && !ImGui::GetIO().Fonts->Fonts.empty()) {
+                font = ImGui::GetIO().Fonts->Fonts[0];
+            }
+        }
+    }
+
+    if (!font) {
+        ERR("No default font available to measure text size!");
+        return {};
+    }
+
+    float renderSize;
+    if (size > 0.0f) {
+        renderSize = size * scale_;
+    } else {
+        auto const& style = ImGui::GetStyle();
+        auto baseSize = fontData ? fontData->SizePixels : style.FontSizeBase;
+        renderSize = baseSize * style.FontScaleMain * style.FontScaleDpi;
+    }
+
+    auto textSize = font->CalcTextSizeA(renderSize, FLT_MAX, std::max(wrapWidth, 0.0f) * scale_, text.data(), text.data() + text.size());
+    // Round width up like ImGui::CalcTextSize() does, so the text fits into the measured area
+    textSize.x = IM_TRUNC(textSize.x + 0.99999f);
+    return glm::vec2(textSize.x / scale_, textSize.y / scale_);
 }
 
 void IMGUIManager::SetScale(float scale)
