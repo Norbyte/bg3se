@@ -526,6 +526,15 @@ void MakePolymorphicRef(lua_State* L, dlg::DialogNode* value, LifetimeHandle lif
     MakeDirectObjectRef(L, value, lifetime);
 }
 
+void MakePolymorphicRef(lua_State* L, dlg::TagRuleEntry* value, LifetimeHandle lifetime)
+{
+    if (value->IsGroup()) {
+        MakeDirectObjectRef(L, static_cast<dlg::TagRuleGroup*>(value), lifetime);
+    } else {
+        MakeDirectObjectRef(L, static_cast<dlg::TagRule*>(value), lifetime);
+    }
+}
+
 void MakePolymorphicRef(lua_State* L, aspk::Component* value, LifetimeHandle lifetime)
 {
     auto const& componentType = value->GetTypeName();

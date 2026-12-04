@@ -110,9 +110,25 @@ struct TaggedText
 };
 
 
-struct TagRuleEntry : public ProtectedGameObject<TagRuleGroup>
+struct TagInfo
+{
+    int32_t SpeakerIndex;
+    Guid Tag;
+};
+
+
+struct TagRuleEntry : public ProtectedGameObject<TagRuleEntry>
 {
     virtual ~TagRuleEntry() = 0;
+    virtual bool EvaluateState(DialogInstance const&, FixedString const&, EntityHandle) const = 0;
+    virtual bool Visit(void* /*DialogVisitor*/) = 0;
+    virtual bool IsGroup() const = 0;
+    virtual ObjectSet<Guid> GetValidatedTags(DialogInstance const&, int) const = 0;
+    virtual void GetCheckedTags(ObjectSet<TagInfo>& tags) const = 0;
+    virtual void SerializeToBuffer(ScratchBuffer&) const = 0;
+    virtual void DeserializeFromBuffer(ScratchBuffer&, DialogManager*) = 0;
+    virtual TagRuleEntry* Clone() const = 0;
+    virtual bool VMT09() const = 0;
 };
 
 
@@ -378,7 +394,7 @@ struct TradeNode : public DefaultDialogNode
 {
     STDString ItemsTagFilter;
     int PlayerOverride;
-    bool DefaultToBarter;
+    uint8_t DefaultToBarter;
 };
 
 
@@ -609,5 +625,6 @@ END_NS()
 BEGIN_NS(lua)
 
 LUA_POLYMORPHIC(dlg::DialogNode);
+LUA_POLYMORPHIC(dlg::TagRuleEntry);
 
 END_NS()
