@@ -645,14 +645,25 @@ UserReturn LuaStringify(lua_State * L)
         }
     }
 
-    DisablePropertyWarnings();
-    try {
-        push(L, Stringify(L, ctx, 1));
-    } catch (std::runtime_error& e) {
-        return luaL_error(L, "%s", e.what());
-    }
-    EnablePropertyWarnings();
+    // Re-enabled on every way out: a failed stringify (C++ or Lua error) used to leave
+    // property warnings off for the rest of the session, on client and server.
+    struct PropertyWarningsOff
+    {
+        PropertyWarningsOff() { DisablePropertyWarnings(); }
+        ~PropertyWarningsOff() { EnablePropertyWarnings(); }
+    };
 
+    STDString str;
+    {
+        PropertyWarningsOff warningsOff;
+        try {
+            str = Stringify(L, ctx, 1);
+        } catch (std::runtime_error& e) {
+            return luaL_error(L, "%s", e.what());
+        }
+    }
+
+    push(L, str);
     return 1;
 }
 
