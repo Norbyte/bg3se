@@ -214,7 +214,9 @@ void BaseNetworkManager::Update()
 
 void BaseNetworkManager::OnResetExtensionState()
 {
-    localMessages_.clear();
+    // clear() isn't safe while the other thread pushes; try_pop is
+    LocalMessage msg;
+    while (localMessages_.try_pop(msg)) {}
 }
 
 void BaseNetworkManager::ProcessLocalMessages()
