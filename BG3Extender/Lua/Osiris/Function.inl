@@ -111,7 +111,12 @@ int OsiFunction::LuaGet(lua_State * L) const
         return luaL_error(L, "Attempted to read Osiris database in restricted context");
     }
 
-    auto db = function_->Node.Get()->Database.Get();
+    // A user query is listed with the Database type too, but its node has no database
+    auto node = function_->Node.Get();
+    auto db = (node && node->IsDataNode()) ? node->Database.Get() : nullptr;
+    if (!db) {
+        return luaL_error(L, "'%s' is not a readable database", function_->Signature->Name);
+    }
         
 
     auto head = db->Facts.Head;
@@ -150,6 +155,11 @@ int OsiFunction::LuaDelete(lua_State * L) const
     auto state = State::FromLua(L);
     if (state->IsRestricted(RestrictionFlag::Osiris)) {
         return luaL_error(L, "Attempted to delete from Osiris database in restricted context");
+    }
+
+    auto node = function_->Node.Get();
+    if (!node || !node->IsDataNode()) {
+        return luaL_error(L, "'%s' is not a database that can be deleted from", function_->Signature->Name);
     }
 
     OsiInsert(L, true);
@@ -431,6 +441,10 @@ int OsiFunction::OsiUserQuery(lua_State * L) const
     }
 
     lua_checkstack(L, outParams);
+    if (function_->Node.Id == 0) {
+        return luaL_error(L, "Query '%s' has no node", function_->Signature->Name);
+    }
+
     auto node = (*gExtender->GetServer().Osiris().GetGlobals().Nodes)->Db.Elements[function_->Node.Id - 1];
     bool valid = node->IsValid(&args, adapter_.Id);
     if (valid) {
