@@ -916,12 +916,23 @@ void WindowBase::SetBgAlpha(std::optional<float> alpha)
     req_.BgAlpha = alpha;
 }
 
-void WindowBase::BeginDrawingWindow()
+void WindowBase::BeginDrawingWindow(DrawingContext& context)
 {
+    // The style push before Begin*() lands on the parent window; push it again here so it
+    // applies to this window's contents (upstream issue 472: tooltips ignored TextWrapPos)
+    if (TextWrapPos) {
+        ImGui::PushTextWrapPos(context.Scale(*TextWrapPos));
+        textWrapPushed_ = true;
+    }
 }
 
 void WindowBase::EndDrawingWindow()
 {
+    if (textWrapPushed_) {
+        ImGui::PopTextWrapPos();
+        textWrapPushed_ = false;
+    }
+
     auto size = ImGui::GetWindowSize();
     LastSize = glm::vec2(size.x, size.y);
     auto pos = ImGui::GetWindowPos();
@@ -988,7 +999,7 @@ bool Window::BeginRender(DrawingContext& context)
         Manager->GetEventQueue().Call(OnClose, lua::ImguiHandle(Handle));
     }
 
-    BeginDrawingWindow();
+    BeginDrawingWindow(context);
 
     return renderChildren;
 }
@@ -1328,7 +1339,7 @@ bool Tooltip::BeginRender(DrawingContext& context)
     }
 
     if (rendering_) {
-        BeginDrawingWindow();
+        BeginDrawingWindow(context);
     }
     
     return rendering_;
@@ -1356,7 +1367,7 @@ bool Popup::BeginRender(DrawingContext& context)
     rendering_ = ImGui::BeginPopup(Label.c_str(), (ImGuiWindowFlags)Flags);
 
     if (rendering_) {
-        BeginDrawingWindow();
+        BeginDrawingWindow(context);
     }
 
     return rendering_;
@@ -1387,7 +1398,7 @@ bool ChildWindow::BeginRender(DrawingContext& context)
     auto rendering = ImGui::BeginChildEx(Label.c_str(), id, context.Scale(ToImVec(Size)), (ImGuiChildFlags)ChildFlags, (ImGuiWindowFlags)Flags);
 
     if (rendering) {
-        BeginDrawingWindow();
+        BeginDrawingWindow(context);
     }
 
     return rendering;
