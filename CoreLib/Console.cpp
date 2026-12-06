@@ -94,6 +94,15 @@ void Console::Create()
         SetConsoleOutputCP(CP_UTF8);
     }
 
+    // A click in the console window starts a selection (QuickEdit) and, while it
+    // lasts, every write to the console blocks: the game's start froze until the
+    // user pressed Esc. Selecting stays possible from the window menu (Edit > Mark).
+    auto hStdin = GetStdHandle(STD_INPUT_HANDLE);
+    DWORD inputMode = 0;
+    if (GetConsoleMode(hStdin, &inputMode)) {
+        SetConsoleMode(hStdin, (inputMode & ~ENABLE_QUICK_EDIT_MODE) | ENABLE_EXTENDED_FLAGS);
+    }
+
     auto hStdout = GetStdHandle(STD_OUTPUT_HANDLE);
     SetConsoleMode(hStdout, ENABLE_PROCESSED_OUTPUT | ENABLE_WRAP_AT_EOL_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
     // Disable Ctrl+C handling
