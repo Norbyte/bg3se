@@ -174,7 +174,7 @@ void OsirisCallbackManager::RunHandler(ServerState& lua, uint64_t nodeRef, Regis
 
         PerfTimer timer;
         if (CallWithTraceback(L, numArgs, 0) != LUA_OK) {
-            LuaError("Osiris event handler failed: " << lua_tostring(L, -1));
+            LuaError("Osiris event handler failed: " << bg3se::lua::ErrorString(L));
             lua_pop(L, 1);
         } else {
             auto took = timer.time();
@@ -188,7 +188,7 @@ void OsirisCallbackManager::RunHandler(ServerState& lua, uint64_t nodeRef, Regis
     catch (Exception& e) {
         auto stackRemaining = lua_gettop(L) - stackSize;
         if (stackRemaining > 0) {
-            LuaError("Osiris event callback failed: " << lua_tostring(L, -1));
+            LuaError("Osiris event callback failed: " << bg3se::lua::ErrorString(L));
             lua_pop(L, stackRemaining);
         } else {
             LuaError("Internal error during call Osiris event callback: " << e.what());
@@ -246,7 +246,7 @@ void OsirisCallbackManager::RunHandler(ServerState& lua, uint64_t nodeRef, Regis
 
         PerfTimer timer;
         if (CallWithTraceback(L, numArgs, 0) != LUA_OK) {
-            LuaError("Osiris event handler failed: " << lua_tostring(L, -1));
+            LuaError("Osiris event handler failed: " << bg3se::lua::ErrorString(L));
             lua_pop(L, 1);
         } else {
             auto took = timer.time();
@@ -260,7 +260,7 @@ void OsirisCallbackManager::RunHandler(ServerState& lua, uint64_t nodeRef, Regis
     catch (Exception& e) {
         auto stackRemaining = lua_gettop(L) - stackSize;
         if (stackRemaining > 0) {
-            LuaError("Osiris event callback failed: " << lua_tostring(L, -1));
+            LuaError("Osiris event callback failed: " << bg3se::lua::ErrorString(L));
             lua_pop(L, stackRemaining);
         }
         else {

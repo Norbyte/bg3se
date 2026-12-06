@@ -31,7 +31,7 @@ bool CustomLuaCall::Call(OsiArgumentDesc const & params)
     }
 
     if (CallWithTraceback(lua->GetState(), numParams, 0) != 0) {
-        LuaError("Handler for Osiris call '" << Name() << "' failed: " << lua_tostring(L, -1));
+        LuaError("Handler for Osiris call '" << Name() << "' failed: " << bg3se::lua::ErrorString(L));
         lua_pop(L, 1);
         return false;
     }
@@ -52,9 +52,9 @@ bool ServerState::Query(char const* mod, char const* name, RegistryEntry * func,
         auto stackRemaining = lua_gettop(L) - stackSize;
         if (stackRemaining > 0) {
             if (mod != nullptr) {
-                LuaError("Call to mod query '" << mod << "'.'" << name << "' failed: " << lua_tostring(L, -1));
+                LuaError("Call to mod query '" << mod << "'.'" << name << "' failed: " << bg3se::lua::ErrorString(L));
             } else {
-                LuaError("Call to mod query '" << name << "' failed: " << lua_tostring(L, -1));
+                LuaError("Call to mod query '" << name << "' failed: " << bg3se::lua::ErrorString(L));
             }
             lua_pop(L, stackRemaining);
         } else {
@@ -104,7 +104,7 @@ bool ServerState::QueryInternal(char const* mod, char const* name, RegistryEntry
     }
 
     if (CallWithTraceback(L, numParams, LUA_MULTRET) != 0) {
-        LuaError("Handler for '" << name << "' failed: " << lua_tostring(L, -1));
+        LuaError("Handler for '" << name << "' failed: " << bg3se::lua::ErrorString(L));
         lua_pop(L, 1);
         return false;
     }
