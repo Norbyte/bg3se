@@ -2354,6 +2354,18 @@ void IMGUIManager::Update()
         UpdateStyle();
     }
 
+    // The SDL backend shows the OS cursor on every frame, which kept it visible over the game's
+    // controller UI (upstream issues 570, 408). Let it manage the cursor only while the mouse
+    // is over our UI (as of the last frame); otherwise the game keeps control of it.
+    {
+        auto& io = ImGui::GetIO();
+        if (io.WantCaptureMouse) {
+            io.ConfigFlags &= ~ImGuiConfigFlags_NoMouseCursorChange;
+        } else {
+            io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
+        }
+    }
+
     {
         OPTICK_EVENT("SDL New Frame", Optick::Category::Rendering);
         std::lock_guard _(sdl_.GetSDLMutex());
