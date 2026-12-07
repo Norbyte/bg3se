@@ -29,7 +29,8 @@ std::optional<glm::vec3> BaseTarget::DoGetPosition(EntityHandle entity, ecs::Ent
 
 
     auto physics = ecs->GetComponent<PhysicsComponent>(entity);
-    if (physics) {
+    // An entity can have physics without a transform: then there is no position to give
+    if (physics && baseTransform) {
         // TODO - use bounds from physics comp
         return baseTransform->Transform.Translate;
     } else if (baseTransform) {
