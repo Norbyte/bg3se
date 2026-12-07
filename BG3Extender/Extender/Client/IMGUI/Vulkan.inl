@@ -266,7 +266,8 @@ public:
             textureDescriptors_.remove(imageView);
         }
 
-        textures_--;
+        // The count restarts at 0 with a new device; textures of the old one must not wrap it
+        if (textures_ > 0) textures_--;
     }
 
     std::optional<ImTextureID> BindTexture(TextureOpaqueHandle opaqueHandle) override
