@@ -113,7 +113,7 @@ void Console::Create()
     GetCurrentConsoleFontEx(hStdout, FALSE, &cfi);
 
     // Change to a more readable font if user has one of the default eyesore fonts
-    if (wcscmp(cfi.FaceName, L"Terminal") == 0 || wcscmp(cfi.FaceName, L"Courier New") || (cfi.FontFamily & TMPF_VECTOR) == 0) {
+    if (wcscmp(cfi.FaceName, L"Terminal") == 0 || wcscmp(cfi.FaceName, L"Courier New") == 0 || (cfi.FontFamily & TMPF_VECTOR) == 0) {
         cfi.cbSize = sizeof(cfi);
         cfi.nFont = 0;
         cfi.dwFontSize.X = 0;
