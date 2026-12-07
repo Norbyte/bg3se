@@ -113,7 +113,9 @@ void Console::Create()
     auto hStdin = GetStdHandle(STD_INPUT_HANDLE);
     DWORD inputMode = 0;
     if (GetConsoleMode(hStdin, &inputMode)) {
-        SetConsoleMode(hStdin, (inputMode & ~ENABLE_QUICK_EDIT_MODE) | ENABLE_EXTENDED_FLAGS);
+        // Without QuickEdit, mouse input would send the wheel to the input buffer
+        // instead of scrolling the window; the console only reads lines.
+        SetConsoleMode(hStdin, (inputMode & ~(ENABLE_QUICK_EDIT_MODE | ENABLE_MOUSE_INPUT)) | ENABLE_EXTENDED_FLAGS);
     }
 
     auto hStdout = GetStdHandle(STD_OUTPUT_HANDLE);
