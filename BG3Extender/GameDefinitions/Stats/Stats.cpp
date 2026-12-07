@@ -356,8 +356,12 @@ std::optional<FixedString*> RPGStats::GetFixedString(int stringId)
     }
 }
 
+// Server and client Lua threads share the stats and the value pool cache in single player.
+static std::mutex gPooledValueMutex;
+
 int RPGStats::CreatePooledFixedString(FixedString const& value)
 {
+    std::lock_guard lock(gPooledValueMutex);
     auto cachedId = gStatStructureCache.GetValuePool().FixedStrings.try_get(value);
     if (cachedId) return *cachedId;
 
@@ -380,6 +384,7 @@ std::optional<int64_t*> RPGStats::GetInt64(int attributeId)
 
 int RPGStats::CreatePooledInt64(int64_t value)
 {
+    std::lock_guard lock(gPooledValueMutex);
     auto cachedId = gStatStructureCache.GetValuePool().Int64s.try_get(value);
     if (cachedId) return *cachedId;
 
@@ -404,6 +409,7 @@ std::optional<float*> RPGStats::GetFloat(int attributeId)
 
 int RPGStats::CreatePooledFloat(float value)
 {
+    std::lock_guard lock(gPooledValueMutex);
     auto cachedId = gStatStructureCache.GetValuePool().Floats.try_get(value);
     if (cachedId) return *cachedId;
 
@@ -426,6 +432,7 @@ std::optional<Guid*> RPGStats::GetGuid(int attributeId)
 
 int RPGStats::CreatePooledGuid(Guid value)
 {
+    std::lock_guard lock(gPooledValueMutex);
     auto cachedId = gStatStructureCache.GetValuePool().Guids.try_get(value);
     if (cachedId) return *cachedId;
 
@@ -448,6 +455,7 @@ std::optional<TranslatedString*> RPGStats::GetTranslatedString(int attributeId)
 
 int RPGStats::CreatePooledTranslatedString(TranslatedString const& value)
 {
+    std::lock_guard lock(gPooledValueMutex);
     auto cachedId = gStatStructureCache.GetValuePool().TranslatedStrings.try_get(value);
     if (cachedId) return *cachedId;
 
