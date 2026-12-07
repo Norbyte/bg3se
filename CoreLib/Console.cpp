@@ -123,12 +123,13 @@ void Console::Create()
     // Disable Ctrl+C handling
     SetConsoleCtrlHandler(NULL, TRUE);
 
-    CONSOLE_FONT_INFOEX cfi;
+    CONSOLE_FONT_INFOEX cfi{};
     cfi.cbSize = sizeof(cfi);
-    GetCurrentConsoleFontEx(hStdout, FALSE, &cfi);
+    // Windows Terminal can refuse the query; then the font is left alone
+    bool haveFont = GetCurrentConsoleFontEx(hStdout, FALSE, &cfi) != FALSE;
 
     // Change to a more readable font if user has one of the default eyesore fonts
-    if (wcscmp(cfi.FaceName, L"Terminal") == 0 || wcscmp(cfi.FaceName, L"Courier New") == 0 || (cfi.FontFamily & TMPF_VECTOR) == 0) {
+    if (haveFont && (wcscmp(cfi.FaceName, L"Terminal") == 0 || wcscmp(cfi.FaceName, L"Courier New") == 0 || (cfi.FontFamily & TMPF_VECTOR) == 0)) {
         cfi.cbSize = sizeof(cfi);
         cfi.nFont = 0;
         cfi.dwFontSize.X = 0;
