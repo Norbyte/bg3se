@@ -95,11 +95,15 @@ std::optional<VersionNumber> GetModuleVersion(HMODULE hModule)
     if (pRes == NULL) return {};
 
     auto pResCopy = LocalAlloc(LMEM_FIXED, dwSize);
+    if (pResCopy == NULL) return {};
     CopyMemory(pResCopy, pRes, dwSize);
 
     UINT verLength;
     VS_FIXEDFILEINFO* fixedFileInfo;
-    if (VerQueryValue(pResCopy, L"\\", (LPVOID*)&fixedFileInfo, &verLength) != TRUE) return {};
+    if (VerQueryValue(pResCopy, L"\\", (LPVOID*)&fixedFileInfo, &verLength) != TRUE) {
+        LocalFree(pResCopy);
+        return {};
+    }
 
     VersionNumber version(
         HIWORD(fixedFileInfo->dwFileVersionMS),
@@ -159,6 +163,12 @@ bool ShouldLoad()
         char mutexName[MAX_PATH];
         sprintf_s(mutexName, "BG3SE_Upd_%d", GetCurrentProcessId());
         UpdaterMutex = CreateMutexA(NULL, TRUE, mutexName);
+        // CreateMutex returns the existing mutex too: then another copy already runs
+        if (UpdaterMutex != NULL && GetLastError() == ERROR_ALREADY_EXISTS) {
+            CloseHandle(UpdaterMutex);
+            UpdaterMutex = NULL;
+            return false;
+        }
     }
 
     return UpdaterMutex != NULL;
