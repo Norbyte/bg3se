@@ -291,6 +291,21 @@ std::optional<int64_t> StoredValueHelpers::TryParseIntegralValue(lua_State* L, T
     }
 }
 
+// Size of the types PushValue() expects stored inline in the pointer (PushRawValue and enums);
+// 0 for types it reads through the pointer
+static size_t InlineValueSize(Type const* type)
+{
+    auto& classes = gStaticSymbols.TypeClasses;
+    auto& t = gStaticSymbols.Types;
+    if (type == t.Int8.Type || type == t.UInt8.Type || type == t.Bool.Type) return 1;
+    if (type == t.Int16.Type || type == t.UInt16.Type) return 2;
+    if (type == t.Int32.Type || type == t.UInt32.Type || type == t.Single.Type || type == t.Symbol.Type) return 4;
+    if (type == t.Int64.Type || type == t.UInt64.Type || type == t.Double.Type
+        || type == t.Vector2.Type || type == t.Point.Type) return 8;
+    if (TypeHelpers::IsDescendantOf(type->GetClassType(), classes.TypeEnum.Type)) return 4;
+    return 0;
+}
+
 void StoredValueHelpers::PushValue(lua_State* L, Type const* type, void* val, Type const* objectType, Symbol* propertyName)
 {
     auto& classes = gStaticSymbols.TypeClasses;
@@ -380,7 +395,16 @@ void StoredValueHelpers::PushValue(lua_State* L, Type const* type, void* val, Ty
             lua::push(L, nullptr);
         } else if (obj->GetClassType()->GetBase() == classes.BoxedValue.Type) {
             auto boxed = static_cast<BoxedValue*>(val);
-            PushValue(L, boxed->GetValueType(), const_cast<void*>(boxed->GetValuePtr()), objectType, propertyName);
+            auto valueType = boxed->GetValueType();
+            auto valuePtr = const_cast<void*>(boxed->GetValuePtr());
+            // The box holds the value itself; numbers, bools etc. are passed inline, not as a pointer
+            if (auto size = InlineValueSize(valueType)) {
+                void* inlineValue{ nullptr };
+                memcpy(&inlineValue, valuePtr, size);
+                PushValue(L, valueType, inlineValue, objectType, propertyName);
+            } else {
+                PushValue(L, valueType, valuePtr, objectType, propertyName);
+            }
         } else if (TypeHelpers::IsDescendantOf(type, classes.BaseCollection.Type)) {
             auto coll = static_cast<BaseCollection*>(val);
             lua::ArrayProxyMetatable::Make(L, coll, lua::GetCurrentLifetime(L));
@@ -645,6 +669,15 @@ std::optional<StoredValueHolder> StoredValueHelpers::GetValue(lua_State* L, Type
         return StoredValueHolder(*label, StoredValueCopy{});
 
     } else if (TypeHelpers::IsDescendantOf(type, classes.BaseObject.Type)) {
+        // A plain value goes into a box when the property takes one (e.g. widget.Tag = "Text")
+        auto boxed = BoxPlainLuaValue(L, value.Index);
+        if (boxed && TypeHelpers::IsDescendantOf(boxed->GetClassType(), static_cast<TypeClass const*>(type))) {
+            // Kept alive like Ext.UI.Box() values; the property takes its own reference
+            auto ptr = boxed.GetPtr();
+            ecl::lua::ClientState::FromLua(L)->GetBoxedValues().push_back(Ptr<BaseComponent>(ptr));
+            return static_cast<BaseObject*>(ptr);
+        }
+
         return lua::get<BaseObject*>(L, value.Index);
 
     } else {
