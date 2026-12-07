@@ -21,6 +21,7 @@ public:
     void Reset();
 
     bool LocalPeerOnly() const;
+    bool IsLocalPeer(PeerId peerId) const;
     bool CanSendExtenderMessages(PeerId peerId) const;
     std::optional<net::ProtoVersion> GetPeerVersion(PeerId peerId) const;
     void AllowExtenderMessages(PeerId peerId, net::ProtoVersion version);
