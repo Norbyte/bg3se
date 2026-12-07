@@ -161,7 +161,7 @@ bool ShouldLoad()
     // (Rare, but users are surprisingly creative with DLL placement)
     if (UpdaterMutex == NULL) {
         char mutexName[MAX_PATH];
-        sprintf_s(mutexName, "BG3SE_Upd_%d", GetCurrentProcessId());
+        sprintf_s(mutexName, "BG3SE_Upd_%lu", GetCurrentProcessId());
         UpdaterMutex = CreateMutexA(NULL, TRUE, mutexName);
         // CreateMutex returns the existing mutex too: then another copy already runs
         if (UpdaterMutex != NULL && GetLastError() == ERROR_ALREADY_EXISTS) {
