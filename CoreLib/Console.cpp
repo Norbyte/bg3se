@@ -97,6 +97,19 @@ void Console::Create()
     // A click in the console window starts a selection (QuickEdit) and, while it
     // lasts, every write to the console blocks: the game's start froze until the
     // user pressed Esc. Selecting stays possible from the window menu (Edit > Mark).
+    // A launcher may have started the game with its std handles redirected (pipes); AllocConsole
+    // keeps those, so the mode changes, colors and console input would go to the pipe.
+    // Point the std handles at the new console in that case.
+    DWORD probeMode = 0;
+    if (!GetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), &probeMode)) {
+        auto conIn = CreateFileW(L"CONIN$", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+        if (conIn != INVALID_HANDLE_VALUE) SetStdHandle(STD_INPUT_HANDLE, conIn);
+    }
+    if (!GetConsoleMode(GetStdHandle(STD_OUTPUT_HANDLE), &probeMode)) {
+        auto conOut = CreateFileW(L"CONOUT$", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+        if (conOut != INVALID_HANDLE_VALUE) SetStdHandle(STD_OUTPUT_HANDLE, conOut);
+    }
+
     auto hStdin = GetStdHandle(STD_INPUT_HANDLE);
     DWORD inputMode = 0;
     if (GetConsoleMode(hStdin, &inputMode)) {
