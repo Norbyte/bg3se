@@ -302,6 +302,7 @@ static size_t InlineValueSize(Type const* type)
     if (type == t.Int32.Type || type == t.UInt32.Type || type == t.Single.Type || type == t.Symbol.Type) return 4;
     if (type == t.Int64.Type || type == t.UInt64.Type || type == t.Double.Type
         || type == t.Vector2.Type || type == t.Point.Type) return 8;
+    if (type == t.GridLength.Type && sizeof(GridLengthHelper) <= sizeof(void*)) return sizeof(GridLengthHelper);
     if (TypeHelpers::IsDescendantOf(type->GetClassType(), classes.TypeEnum.Type)) return 4;
     return 0;
 }
