@@ -49,6 +49,13 @@ bool ShouldInitializeExtender()
         char mutexName[MAX_PATH];
         sprintf_s(mutexName, "BG3SE_Ext_%d", GetCurrentProcessId());
         ExtenderMutex = CreateMutexA(NULL, TRUE, mutexName);
+        // CreateMutex returns the existing mutex too: then another copy of the extender
+        // (another DLL path) already runs, and initializing twice would hook everything twice
+        if (ExtenderMutex != NULL && GetLastError() == ERROR_ALREADY_EXISTS) {
+            CloseHandle(ExtenderMutex);
+            ExtenderMutex = NULL;
+            return false;
+        }
     }
 
     return ExtenderMutex != NULL;
