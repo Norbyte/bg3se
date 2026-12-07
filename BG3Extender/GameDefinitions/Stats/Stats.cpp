@@ -363,6 +363,8 @@ int RPGStats::CreatePooledFixedString(FixedString const& value)
 
     auto id = (int)FixedStrings.size();
     FixedStrings.push_back(value);
+    // Remember it, so setting the same value again reuses this slot instead of growing the pool
+    gStatStructureCache.GetValuePool().FixedStrings.set(value, id);
 
     return id;
 }
@@ -385,6 +387,8 @@ int RPGStats::CreatePooledInt64(int64_t value)
     *val = value;
     auto id = (int)Int64s.size();
     Int64s.push_back(val);
+    // Remember it, so setting the same value again reuses this slot instead of growing the pool
+    gStatStructureCache.GetValuePool().Int64s.set(value, id);
 
     return id;
 }
@@ -405,6 +409,8 @@ int RPGStats::CreatePooledFloat(float value)
 
     auto id = (int)Floats.size();
     Floats.push_back(value);
+    // Remember it, so setting the same value again reuses this slot instead of growing the pool
+    gStatStructureCache.GetValuePool().Floats.set(value, id);
 
     return id;
 }
@@ -425,6 +431,8 @@ int RPGStats::CreatePooledGuid(Guid value)
 
     auto id = (int)GUIDs.size();
     GUIDs.push_back(value);
+    // Remember it, so setting the same value again reuses this slot instead of growing the pool
+    gStatStructureCache.GetValuePool().Guids.set(value, id);
 
     return id;
 }
@@ -445,6 +453,8 @@ int RPGStats::CreatePooledTranslatedString(TranslatedString const& value)
 
     auto id = (int)TranslatedStrings.size();
     TranslatedStrings.push_back(value);
+    // Remember it, so setting the same value again reuses this slot instead of growing the pool
+    gStatStructureCache.GetValuePool().TranslatedStrings.set(value, id);
 
     return id;
 }
