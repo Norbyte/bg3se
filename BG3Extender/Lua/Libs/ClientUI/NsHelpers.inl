@@ -1,3 +1,5 @@
+#include <NsCore/Boxing.h>
+
 BEGIN_BARE_NS(Noesis)
 
 Ptr<FrameworkElement> LoadXaml(char const* path);
@@ -548,6 +550,31 @@ StoredValueHolder StoredValueHelpers::GetRawValue(lua_State* L, Type const* type
     return StoredValueHolder(val, StoredValueCopy{});
 }
 
+// A plain Lua string, boolean or number boxed the way XAML stores a literal (e.g. Tag="Test"),
+// for properties that hold any object; null for other Lua types
+static Ptr<BoxedValue> BoxPlainLuaValue(lua_State* L, int index)
+{
+    switch (lua_type(L, index)) {
+    case LUA_TSTRING:
+        return Boxing::Box(String(lua_tostring(L, index)));
+
+    case LUA_TBOOLEAN:
+        return Boxing::Box(lua_toboolean(L, index) != 0);
+
+    case LUA_TNUMBER:
+        if (lua_isinteger(L, index)) {
+            auto n = lua_tointeger(L, index);
+            if (n >= INT32_MIN && n <= INT32_MAX) {
+                return Boxing::Box((int32_t)n);
+            }
+        }
+        return Boxing::Box((float)lua_tonumber(L, index));
+
+    default:
+        return {};
+    }
+}
+
 std::optional<StoredValueHolder> StoredValueHelpers::GetValue(lua_State* L, Type const* type, lua::AnyRef value)
 {
     auto& classes = gStaticSymbols.TypeClasses;
@@ -626,6 +653,14 @@ std::optional<StoredValueHolder> StoredValueHelpers::GetValue(lua_State* L, Type
         if (typeOfType == types.TypePtr.Type) {
             auto contentType = static_cast<TypePtr const*>(type)->GetStaticContentType();
             // Ptr only supports refcounted types, i.e. at least BaseComponent
+            // A plain value goes into a box when the property takes one (e.g. widget.Tag = "Text")
+            auto boxed = BoxPlainLuaValue(L, value.Index);
+            if (boxed && TypeHelpers::IsDescendantOf(boxed->GetClassType(), static_cast<TypeClass const*>(contentType))) {
+                // Simulate 'returning' a Ptr<BaseComponent>; the local Ptr drops its own reference
+                boxed->AddReference();
+                return static_cast<BaseComponent*>(boxed.GetPtr());
+            }
+
             auto obj = lua::get<BaseComponent*>(L, value.Index);
             if (TypeHelpers::IsDescendantOf(obj->GetClassType(), static_cast<TypeClass const*>(contentType))) {
                 // Simulate 'returning' a Ptr<BaseComponent>
