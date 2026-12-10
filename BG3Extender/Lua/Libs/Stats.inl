@@ -114,6 +114,15 @@ Array<FixedString> GetStats(std::optional<FixedString> statType)
         names = FetchTreasureTableEntries(stats);
     } else if (*statType == GFS.strTreasureCategory) {
         names = FetchTreasureCategoryEntries(stats);
+    } else if (*statType == FixedString{ "SpellSet" } && stats->SpellSetManager) {
+        // Spell and equipment sets aren't modifier lists; they have their own managers (#563)
+        for (auto spellSet : stats->SpellSetManager->Values) {
+            names.push_back(spellSet->Name);
+        }
+    } else if (*statType == FixedString{ "EquipmentSet" } && stats->EquipmentSetManager) {
+        for (auto equipmentSet : stats->EquipmentSetManager->Values) {
+            names.push_back(equipmentSet->Name);
+        }
     /* } else if (*statType == GFS.strItemCombination) {
         names = FetchItemComboEntries(stats);
     } else if (*statType == GFS.strItemComboProperty) {
@@ -435,9 +444,9 @@ bool CopyStats(Object* obj, FixedString const& copyFrom)
 /// <summary>
 /// Creates a new stats entry. 
 /// If a stat object with the same name already exists, the specified modifier type is invalid or the specified template doesn't exist, the function returns `nil`.
-/// After all stat properties were initialized, the stats entry must be synchronized by calling `SyncStat()`.
+/// After all stat properties were initialized, the stats entry must be synchronized by calling `Sync()`.
 /// 
-/// - If the entry was created on the server, `SyncStat()` will replicate the stats entry to all clients.If the entry was created on the client, `SyncStat()` will only update it locally.
+/// - If the entry was created on the server, `Sync()` will replicate the stats entry to all clients.If the entry was created on the client, `Sync()` will only update it locally.
 /// Example:
 /// ```lua
 /// local stat = Ext.Stats.Create("NRD_Dynamic_Skill", "SkillData", "Rain_Water")
@@ -462,7 +471,7 @@ Object* Create(lua_State * L, FixedString const& statName, FixedString const& mo
     }
 
     if (!lua->IsRestricted(RestrictionFlag::ScopeModuleLoad)) {
-        WARN_ONCE("Stats entres created after ModuleLoad must be synced manually; make sure that you call SyncStat() on it when you're finished!");
+        WARN_ONCE("Stats entries created after ModuleLoad must be synced manually; make sure that you call Sync() on it when you're finished!");
     }
 
     auto stats = GetStaticSymbols().GetStats();
