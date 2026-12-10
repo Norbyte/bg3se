@@ -46,7 +46,8 @@ ImageReference::ImageReference(ImageReference&& o)
     TextureResource(std::move(o.TextureResource)),
     Icon(std::move(o.Icon)),
     TextureHandle(o.TextureHandle),
-    TextureId(o.TextureId)
+    TextureId(o.TextureId),
+    TextureGeneration(o.TextureGeneration)
 {
     o.TextureHandle = 0;
     o.TextureId = 0;
@@ -110,12 +111,16 @@ bool ImageReference::BindIcon(FixedString const& iconName)
 
 ImTextureID ImageReference::PrepareRender()
 {
-    if (TextureId) return TextureId;
+    // A texture id from before a UI rebuild (Vulkan swapchain change) is no longer valid
+    auto generation = gExtender->IMGUI().TextureGeneration();
+    if (TextureId && TextureGeneration == generation) return TextureId;
+    TextureId = ImTextureID();
     if (!IsValid()) return ImTextureID();
 
     auto tex = gExtender->IMGUI().BindTexture(TextureHandle);
     if (tex) {
         TextureId = *tex;
+        TextureGeneration = generation;
     } else {
         // Failed to create render texture, remove binding
         gExtender->IMGUI().UnregisterTexture(TextureHandle, TextureResource);
@@ -2343,6 +2348,17 @@ void IMGUIManager::Update()
 
         IMGUI_FRAME_DEBUG("Skip drawing - enableUI %d, initialized %d, objects %d, rendererInitialized %d",
             enableUI_ ? 1 : 0, initialized_ ? 1 : 0, objects_ ? 1 : 0, renderer_->IsInitialized() ? 1 : 0);
+
+        // The capture flags are only recomputed by NewFrame(). If no frame is drawn (Lua state
+        // reset, loading, joining a multiplayer game) stale flags from the last frame would keep
+        // swallowing the game's mouse and keyboard input (#522).
+        if (initialized_) {
+            auto& io = ImGui::GetIO();
+            io.WantCaptureMouse = false;
+            io.WantCaptureKeyboard = false;
+            io.WantTextInput = false;
+        }
+
         frameNo_++;
         return;
     }
@@ -2442,6 +2458,16 @@ std::optional<TextureLoadResult> IMGUITextureLoader::IncTextureRef(FixedString c
         return refs->LoadResult;
     }
 
+    // Released in the last few frames but not unloaded yet: take it back instead of loading and
+    // registering it a second time (which leaked the first registration and the game's texture ref).
+    auto pending = pendingUnloads_.try_get(textureGuid);
+    if (pending) {
+        auto loadResult = pending->LoadResult;
+        refCounts_.set(textureGuid, TextureRefCount{ pending->Descriptor, loadResult, 1 });
+        pendingUnloads_.remove(textureGuid);
+        return loadResult;
+    }
+
     auto tex = (resource::TextureResource*)GetStaticSymbols().GetCurrentResourceBank()->GetResource(ResourceBankType::Texture, textureGuid);
     if (!tex) {
         return {};
@@ -2485,8 +2511,9 @@ bool IMGUITextureLoader::DecTextureRef(TextureOpaqueHandle id, FixedString const
     }
     
     if (--refs->RefCount == 0) {
+        TextureUnloadRequest request{ id, DeleteAfterFrames, refs->Descriptor, refs->LoadResult };
         refCounts_.remove(textureGuid);
-        pendingUnloads_.set(textureGuid, TextureUnloadRequest{ id, DeleteAfterFrames });
+        pendingUnloads_.set(textureGuid, request);
     }
 
     return true;
@@ -2505,6 +2532,11 @@ void IMGUIManager::UnregisterTexture(TextureOpaqueHandle id, FixedString const& 
 std::optional<ImTextureID> IMGUIManager::BindTexture(TextureOpaqueHandle opaqueHandle)
 {
     return renderer_->BindTexture(opaqueHandle);
+}
+
+uint32_t IMGUIManager::TextureGeneration()
+{
+    return renderer_ ? renderer_->TextureGeneration() : 0;
 }
 
 END_NS()
