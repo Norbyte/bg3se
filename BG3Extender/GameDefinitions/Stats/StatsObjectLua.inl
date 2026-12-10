@@ -2,6 +2,7 @@
 #include <GameDefinitions/Stats/Cache.h>
 #include <Lua/LuaHelpers.h>
 #include <Lua/LuaSerializers.h>
+#include <Lua/Shared/LuaStats.h>
 
 BEGIN_NS(stats)
 
@@ -127,6 +128,12 @@ bool Object::TrySetValue(lua_State* L, StatModifierCache const& attribute, int i
             || attribute.Type == RPGEnumerationType::Flags) {
             auto value = get<FixedString>(L, index);
             return SetFixedString(attribute, value);
+        } else if (attribute.Type == RPGEnumerationType::StatsFunctors) {
+            // The .txt syntax is supported: let the game parse it, same as SetRawAttribute
+            // (e.g. stat.SpellProperties = "ApplyStatus(X,100,1)"; #339)
+            size_t len;
+            auto value = luaL_checklstring(L, index, &len);
+            return lua::stats::ObjectHelpers::SetRawAttribute(this, attribute.Name, StringView(value, len));
         } else {
             auto value = luaL_checkstring(L, index);
             return SetString(attribute, value);
