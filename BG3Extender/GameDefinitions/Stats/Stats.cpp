@@ -356,13 +356,19 @@ std::optional<FixedString*> RPGStats::GetFixedString(int stringId)
     }
 }
 
+// Server and client Lua threads share the stats and the value pool cache in single player.
+static std::mutex gPooledValueMutex;
+
 int RPGStats::CreatePooledFixedString(FixedString const& value)
 {
+    std::lock_guard lock(gPooledValueMutex);
     auto cachedId = gStatStructureCache.GetValuePool().FixedStrings.try_get(value);
     if (cachedId) return *cachedId;
 
     auto id = (int)FixedStrings.size();
     FixedStrings.push_back(value);
+    // Remember it, so setting the same value again reuses this slot instead of growing the pool
+    gStatStructureCache.GetValuePool().FixedStrings.set(value, id);
 
     return id;
 }
@@ -378,6 +384,7 @@ std::optional<int64_t*> RPGStats::GetInt64(int attributeId)
 
 int RPGStats::CreatePooledInt64(int64_t value)
 {
+    std::lock_guard lock(gPooledValueMutex);
     auto cachedId = gStatStructureCache.GetValuePool().Int64s.try_get(value);
     if (cachedId) return *cachedId;
 
@@ -385,6 +392,8 @@ int RPGStats::CreatePooledInt64(int64_t value)
     *val = value;
     auto id = (int)Int64s.size();
     Int64s.push_back(val);
+    // Remember it, so setting the same value again reuses this slot instead of growing the pool
+    gStatStructureCache.GetValuePool().Int64s.set(value, id);
 
     return id;
 }
@@ -400,11 +409,14 @@ std::optional<float*> RPGStats::GetFloat(int attributeId)
 
 int RPGStats::CreatePooledFloat(float value)
 {
+    std::lock_guard lock(gPooledValueMutex);
     auto cachedId = gStatStructureCache.GetValuePool().Floats.try_get(value);
     if (cachedId) return *cachedId;
 
     auto id = (int)Floats.size();
     Floats.push_back(value);
+    // Remember it, so setting the same value again reuses this slot instead of growing the pool
+    gStatStructureCache.GetValuePool().Floats.set(value, id);
 
     return id;
 }
@@ -420,11 +432,14 @@ std::optional<Guid*> RPGStats::GetGuid(int attributeId)
 
 int RPGStats::CreatePooledGuid(Guid value)
 {
+    std::lock_guard lock(gPooledValueMutex);
     auto cachedId = gStatStructureCache.GetValuePool().Guids.try_get(value);
     if (cachedId) return *cachedId;
 
     auto id = (int)GUIDs.size();
     GUIDs.push_back(value);
+    // Remember it, so setting the same value again reuses this slot instead of growing the pool
+    gStatStructureCache.GetValuePool().Guids.set(value, id);
 
     return id;
 }
@@ -440,11 +455,14 @@ std::optional<TranslatedString*> RPGStats::GetTranslatedString(int attributeId)
 
 int RPGStats::CreatePooledTranslatedString(TranslatedString const& value)
 {
+    std::lock_guard lock(gPooledValueMutex);
     auto cachedId = gStatStructureCache.GetValuePool().TranslatedStrings.try_get(value);
     if (cachedId) return *cachedId;
 
     auto id = (int)TranslatedStrings.size();
     TranslatedStrings.push_back(value);
+    // Remember it, so setting the same value again reuses this slot instead of growing the pool
+    gStatStructureCache.GetValuePool().TranslatedStrings.set(value, id);
 
     return id;
 }
