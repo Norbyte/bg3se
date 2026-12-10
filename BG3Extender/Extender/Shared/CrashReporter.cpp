@@ -12,6 +12,7 @@
 #include <resource.h>
 
 #include <vector>
+#include <mutex>
 #include <string>
 #include <iostream>
 #include <fstream>
@@ -471,11 +472,15 @@ public:
     static std::string LuaDisplayBacktrace;
     static std::string ModuleList;
     static std::string ErrorLog;
+    // The client and server threads log warnings and errors at the same time;
+    // concurrent appends to one std::string could corrupt the heap
+    static std::mutex ErrorLogLock;
 
     static void OnLogMessage(DebugMessageType type, char const* msg)
     {
         if (!Initialized) return;
         if (type != DebugMessageType::Warning && type != DebugMessageType::Error) return;
+        std::lock_guard lock(ErrorLogLock);
         if (ErrorLog.size() > 0x10000) return;
 
         ErrorLog += msg;
@@ -792,8 +797,12 @@ public:
             writer.AddSection(CrashDataWriter::TagLoadedModules, ModuleList);
         }
 
-        if (!ErrorLog.empty()) {
-            writer.AddSection(CrashDataWriter::TagErrorLog, ErrorLog);
+        {
+            // try_lock: the crashing thread may be the one holding it
+            std::unique_lock lock(ErrorLogLock, std::try_to_lock);
+            if (lock.owns_lock() && !ErrorLog.empty()) {
+                writer.AddSection(CrashDataWriter::TagErrorLog, ErrorLog);
+            }
         }
 
         auto clientState = GetStaticSymbols().GetClientState();
@@ -841,8 +850,32 @@ public:
 #if defined(DEBUG_CRASH_REPORTER)
         MessageBoxW(NULL, L"CrashReporterThread done", L"", MB_OK | MB_ICONERROR | MB_APPLMODAL);
 #endif
-        ExitProcess(1);
+        // Not ExitProcess: DLL detach would run shutdown code with locks still held by the
+        // crashed (suspended) thread and could hang the game.
+        TerminateProcess(GetCurrentProcess(), 1);
         return 0;
+    }
+
+    // Set by the first crash before its snapshot is taken, so a second crash on another thread
+    // can't overwrite the first one's backtrace and dump while the report is written.
+    static inline std::atomic<bool> Reporting{ false };
+    static inline std::atomic<DWORD> ReporterThreadId{ 0 };
+
+    // Returns true when this thread must not go on with its own report.
+    static bool EnterReport()
+    {
+        if (!Reporting.exchange(true)) {
+            return false;
+        }
+
+        // The reporter itself faulted (often a corrupted heap): nobody else would end the
+        // process, and the crashed thread is suspended, so end it here instead of hanging.
+        if (GetCurrentThreadId() == ReporterThreadId.load()) {
+            TerminateProcess(GetCurrentProcess(), 1);
+        }
+
+        SuspendThread(GetCurrentThread());
+        return true;
     }
 
     static void LaunchCrashReporterThread(_EXCEPTION_POINTERS * exceptionInfo)
@@ -853,7 +886,15 @@ public:
 
         // Run crash reporter in a separate thread to ensure that
         // we succeed if the stack is corrupted
-        CreateThread(NULL, 0, &CrashReporterThread, &params, 0, NULL);
+        DWORD reporterId{ 0 };
+        auto reporter = CreateThread(NULL, 0, &CrashReporterThread, &params, CREATE_SUSPENDED, &reporterId);
+        if (reporter == NULL) {
+            // Suspending this thread with no reporter would hang the game
+            TerminateProcess(GetCurrentProcess(), 1);
+        }
+        ReporterThreadId = reporterId;
+        ResumeThread(reporter);
+        CloseHandle(reporter);
 #if defined(DEBUG_CRASH_REPORTER)
         MessageBoxW(NULL, L"OnUnhandledException: Launched crash reporter thread", L"", MB_OK | MB_APPLMODAL);
 #endif
@@ -867,6 +908,10 @@ public:
 
     static LONG OnUnhandledException(_EXCEPTION_POINTERS * exceptionInfo)
     {
+        if (EnterReport()) {
+            return EXCEPTION_CONTINUE_SEARCH;
+        }
+
         if (ShouldReportCrashes() && IsExtensionRelatedCrash(exceptionInfo)) {
             LaunchCrashReporterThread(exceptionInfo);
             return EXCEPTION_EXECUTE_HANDLER;
@@ -874,23 +919,30 @@ public:
 #if defined(DEBUG_CRASH_REPORTER)
             MessageBoxW(NULL, L"OnUnhandledException: Nothing to report - PrevExceptionFilter", L"", MB_OK | MB_APPLMODAL);
 #endif
+            Reporting = false;
             return PrevExceptionFilter(exceptionInfo);
         } else {
 #if defined(DEBUG_CRASH_REPORTER)
             MessageBoxW(NULL, L"OnUnhandledException: Nothing to report", L"", MB_OK | MB_APPLMODAL);
 #endif
+            Reporting = false;
             return EXCEPTION_CONTINUE_SEARCH;
         }
     }
 
     static void OnTerminate()
     {
+        if (EnterReport()) {
+            return;
+        }
+
         if (IsExtensionRelatedCrash(nullptr)) {
             LaunchCrashReporterThread(nullptr);
         } else {
 #if defined(DEBUG_CRASH_REPORTER)
             MessageBoxW(NULL, L"OnTerminate: Nothing to report", L"", MB_OK | MB_APPLMODAL);
 #endif
+            Reporting = false;
             if (PrevTerminateHandler) {
                 PrevTerminateHandler();
             }
@@ -907,6 +959,7 @@ std::string CrashReporter::LuaFullBacktrace;
 std::string CrashReporter::LuaDisplayBacktrace;
 std::string CrashReporter::ModuleList;
 std::string CrashReporter::ErrorLog;
+std::mutex CrashReporter::ErrorLogLock;
 
 void InitCrashReporting()
 {
