@@ -187,9 +187,13 @@ void DebugConsole::ConsoleThread()
     while (consoleRunning_) {
         wchar_t tempBuf;
         DWORD tempRead{ 0 };
-        if (!ReadConsoleW(GetStdHandle(STD_INPUT_HANDLE), &tempBuf, 1, &tempRead, NULL)
-            || !tempRead
-            || tempBuf != '\r') {
+        if (!ReadConsoleW(GetStdHandle(STD_INPUT_HANDLE), &tempBuf, 1, &tempRead, NULL)) {
+            // No console input to read (closed or not a console): don't spin a core at 100%
+            Sleep(250);
+            continue;
+        }
+
+        if (!tempRead || tempBuf != '\r') {
             continue;
         }
 
