@@ -50,6 +50,9 @@ private:
     {
         TextureOpaqueHandle Id{ 0 };
         uint32_t WaitForFrames{ 0 };
+        // Kept so a texture acquired again before it is unloaded can be revived as is
+        TextureDescriptor* Descriptor{ nullptr };
+        TextureLoadResult LoadResult;
     };
 
     RenderingBackend* renderer_{ nullptr };
@@ -91,6 +94,7 @@ public:
     std::optional<TextureLoadResult> RegisterTexture(FixedString const& textureGuid);
     void UnregisterTexture(TextureOpaqueHandle id, FixedString const& textureGuid);
     std::optional<ImTextureID> BindTexture(TextureOpaqueHandle opaqueHandle);
+    uint32_t TextureGeneration();
     bool LoadFont(FixedString const& name, char const* path, float size);
     FontData* GetFont(FixedString const& name);
     std::optional<glm::vec2> MeasureText(StringView text, FixedString const& font, float size, float wrapWidth);

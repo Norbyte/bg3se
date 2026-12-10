@@ -86,13 +86,17 @@ public:
 
         IMGUI_DEBUG("DX11Backend::EnableHooks()");
 
+        auto dx11Lib = LoadLibraryW(L"d3d11.dll");
+        auto dxgiLib = LoadLibraryW(L"dxgi.dll");
+        auto createDevice = dx11Lib ? (D3D11CreateDeviceProc*)GetProcAddress(dx11Lib, "D3D11CreateDevice") : nullptr;
+        auto createDxgiFactory = dxgiLib ? (CreateDXGIFactory1Proc*)GetProcAddress(dxgiLib, "CreateDXGIFactory1") : nullptr;
+        if (createDevice == nullptr || createDxgiFactory == nullptr) {
+            ERR("DX11 not available (d3d11.dll/dxgi.dll); the extender UI won't show");
+            return;
+        }
+
         DetourTransactionBegin();
         DetourUpdateThread(GetCurrentThread());
-        auto dx11Lib = LoadLibraryW(L"d3d11.dll");
-        auto createDevice = (D3D11CreateDeviceProc*)GetProcAddress(dx11Lib, "D3D11CreateDevice");
-
-        auto dxgiLib = LoadLibraryW(L"dxgi.dll");
-        auto createDxgiFactory = (CreateDXGIFactory1Proc*)GetProcAddress(dxgiLib, "CreateDXGIFactory1");
 
         CreateDeviceHook_.Wrap(ResolveFunctionTrampoline(createDevice));
         CreateDxgiFactoryHook_.Wrap(ResolveFunctionTrampoline(createDxgiFactory));

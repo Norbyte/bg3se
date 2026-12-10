@@ -142,6 +142,7 @@ public:
 private:
     TextureOpaqueHandle TextureHandle{ 0 };
     ImTextureID TextureId{ 0 };
+    uint32_t TextureGeneration{ 0 };
 };
 
 
@@ -367,8 +368,10 @@ public:
 
 protected:
     WindowRenderRequests req_;
+    // TextWrapPos pushed inside this window (ImGui keeps the wrap position per window)
+    bool textWrapPushed_{ false };
 
-    void BeginDrawingWindow();
+    void BeginDrawingWindow(DrawingContext& context);
     void EndDrawingWindow();
     void ProcessRenderSettings(DrawingContext& context);
 };
