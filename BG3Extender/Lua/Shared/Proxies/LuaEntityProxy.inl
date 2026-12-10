@@ -609,6 +609,31 @@ int EntityProxyMetatable::Index(lua_State* L, CppValueOpaque* self)
     return luaL_error(L, "Not a valid EntityProxy method or component type: %s", componentTypeName);
 }
 
+namespace
+{
+    // Iterates the plain table of components made by OpaquePairs
+    int EntityComponentsNext(lua_State* L)
+    {
+        lua_settop(L, 2);
+        if (lua_next(L, 1)) {
+            return 2;
+        }
+
+        lua_pushnil(L);
+        return 1;
+    }
+}
+
+int EntityProxyMetatable::OpaquePairs(lua_State* L, CppValueOpaque* self)
+{
+    StackCheck _(L, 3);
+    EntityHandle handle(lua_get_opaque_value(self));
+    lua_pushcfunction(L, &EntityComponentsNext);
+    GetAllComponents(L, handle, {});
+    push(L, nullptr);
+    return 3;
+}
+
 bool EntityProxyMetatable::IsEqual(lua_State* L, CppObjectMetadata& self, int otherIndex)
 {
     CppObjectMetadata other;

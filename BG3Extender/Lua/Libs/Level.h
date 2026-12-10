@@ -13,6 +13,8 @@ public:
     AiPath* CreatePathRequestImmediate();
     void ReleasePath(AiPath* path);
     void Update();
+    // Drops pending requests without touching their paths (level change)
+    void Clear();
 
 private:
     struct PathRequest

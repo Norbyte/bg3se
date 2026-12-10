@@ -382,7 +382,14 @@ TimerHandle WaitForPersistent(lua_State* L, float delay, FixedString callback, R
 
     json::StringifyContext ctx;
     ctx.Beautify = false;
-    auto str = json::Stringify(L, ctx, args.Index());
+    // Stringify throws on values it can't save (functions, deep or cyclic tables); a C++
+    // exception escaping here reached Lua's catch(...) without an error message.
+    STDString str;
+    try {
+        str = json::Stringify(L, ctx, args.Index());
+    } catch (std::runtime_error& e) {
+        luaL_error(L, "%s", e.what());
+    }
     return state->GetTimers().GameTimer().AddPersistent(delay / 1000.0f, callback, str, repeat ? (*repeat / 1000.0f) : 0.0f);
 }
 

@@ -63,6 +63,13 @@ bool NetworkManager::LocalPeerOnly() const
         && server->ActivePeerIds[0] == (PeerId)server->LocalPeerId;
 }
 
+// The local (host) peer is usually 1, but not always (e.g. no platform login)
+bool NetworkManager::IsLocalPeer(PeerId peerId) const
+{
+    auto server = GetServer();
+    return server != nullptr && peerId == (PeerId)server->LocalPeerId;
+}
+
 bool NetworkManager::CanSendExtenderMessages(PeerId peerId) const
 {
     return peerVersions_.find(peerId) != peerVersions_.end();
@@ -191,7 +198,7 @@ void NetworkManager::Broadcast(net::ExtenderMessage * msg, UserId excludeUserId,
     Array<PeerId> peerIds;
     for (auto peerId : server->ActivePeerIds) {
         if (CanSendExtenderMessages(peerId)) {
-            if (peerId != LocalPeerId || !excludeLocalPeer) {
+            if (peerId != (PeerId)server->LocalPeerId || !excludeLocalPeer) {
                 peerIds.push_back(peerId);
             }
         } else {
@@ -210,7 +217,7 @@ void NetworkManager::BroadcastToConnectedPeers(net::ExtenderMessage* msg, UserId
     Array<PeerId> peerIds;
     for (auto peerId : server->ConnectedPeerIds) {
         if (CanSendExtenderMessages(peerId)) {
-            if (peerId != LocalPeerId || !excludeLocalPeer) {
+            if (peerId != (PeerId)server->LocalPeerId || !excludeLocalPeer) {
                 peerIds.push_back(peerId);
             }
         } else {

@@ -228,11 +228,15 @@ namespace bg3se
         if (pRes == NULL) return false;
 
         auto pResCopy = LocalAlloc(LMEM_FIXED, dwSize);
+        if (pResCopy == NULL) return false;
         CopyMemory(pResCopy, pRes, dwSize);
 
         UINT verLength;
         VS_FIXEDFILEINFO * fixedFileInfo;
-        if (VerQueryValue(pResCopy, L"\\", (LPVOID*)&fixedFileInfo, &verLength) != TRUE) return false;
+        if (VerQueryValue(pResCopy, L"\\", (LPVOID*)&fixedFileInfo, &verLength) != TRUE) {
+            LocalFree(pResCopy);
+            return false;
+        }
 
         version.Major = HIWORD(fixedFileInfo->dwFileVersionMS);
         version.Minor = LOWORD(fixedFileInfo->dwFileVersionMS);
