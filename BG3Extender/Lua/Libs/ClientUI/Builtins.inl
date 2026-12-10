@@ -736,7 +736,10 @@ NS_CORE_KERNEL_API Type* Reflection::RegisterType(Symbol name, CreatorFn creator
 
     auto currentTy = reflection->NameToType.Find((uint32_t)name);
     if (currentTy != reflection->NameToType.End() && gAllowTypeReregistration == 0) {
-        WARN("Registering type '%s' when it already exists in the registry? Might be problematic", name.Str());
+        // Only the extender's own C++ type lookups get here (Lua types re-register on purpose
+        // with gAllowTypeReregistration), and for them the game's existing type is the right
+        // answer: e.g. INotifyPropertyChanged on every start. Not a problem, so no warning.
+        DEBUG("Type '%s' already registered by the game, reusing it", name.Str());
         cls = currentTy->value;
     } else {
         cls = creator(name);
