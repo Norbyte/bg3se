@@ -1,6 +1,13 @@
 ---@diagnostic disable
 
 return {
+Ext_Utils = {
+    After = [[
+--- Prints the given values to the console and the log (defined in Lua, so the native pass misses it)
+--- @param ... any
+function Ext_Utils.Print(...) end
+]]},
+
 Ext_Types = {
     After = [[
 --- @class GenerateIdeHelpersOptions

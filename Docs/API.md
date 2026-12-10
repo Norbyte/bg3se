@@ -103,6 +103,13 @@ The function checks if the file at `Mods/<ModuleUUID>/ScriptExtender/Lua/<path>`
 | `BootstrapServer.lua` | Server Side |
 | `BootstrapClient.lua` | Client Side |
 
+**Optional Scripts**
+| Name | State |
+|--|--|
+| `BootstrapModule.lua` | Client Side, module preload only |
+
+`BootstrapModule.lua` is loaded in a separate, short-lived Lua state while the engine loads mod data, before `BootstrapClient.lua` and `BootstrapServer.lua`. It is the only place where `Ext.Events.ModuleLoadStarted` can be received: that event has already fired by the time the regular bootstrap scripts run, so subscribing to it from `BootstrapClient.lua` or `BootstrapServer.lua` never calls the handler. Use it for early `Ext.IO.AddPathOverride` calls; the state is discarded afterwards, so don't keep data in it.
+
 From here, these scripts can load other scripts with `Ext.Require`. The path to scripts are relative to the Lua folder, so if you had a file setup like this:
 ```
 BootstrapClient.lua
@@ -1584,7 +1591,7 @@ Server and client filesystem helpers.
 - `Ext.IO.GetPathOverride(path): string?`
   Returns active override target for `path`, if any.
 
-`AddPathOverride` should be called as early as possible (typically `ModuleLoadStarted`), before the original resource is loaded.
+`AddPathOverride` should be called as early as possible (typically from `BootstrapModule.lua`, or a `ModuleLoadStarted` handler subscribed there), before the original resource is loaded.
 
 Example:
 ```lua
@@ -2041,7 +2048,7 @@ You can listen to SE and engine events with `Ext.Events.<EVENT_NAME>:Subscribe(f
 
 | Event | Description |
 |-------|-------------|
-| `ModuleLoadStarted` | Thrown when the engine has started loading mods.<br/>Mod data (stats, localization, root templates, etc.) is not yet loaded, so most mod editing functionality (e.g., `Ext.StatSetAttribute`) is inaccessible.<br/>Purpose: Allow adding filesystem-level hooks using `Ext.IO.AddPathOverride` before mod data is loaded. |
+| `ModuleLoadStarted` | Thrown when the engine has started loading mods.<br/>Mod data (stats, localization, root templates, etc.) is not yet loaded, so most mod editing functionality (e.g., `Ext.StatSetAttribute`) is inaccessible.<br/>Purpose: Allow adding filesystem-level hooks using `Ext.IO.AddPathOverride` before mod data is loaded.<br/>Only scripts loaded from `BootstrapModule.lua` receive it; it fires before `BootstrapClient.lua` and `BootstrapServer.lua` are loaded, so handlers subscribed there are never called. |
 | `StatsLoaded` | Thrown after stats entries (weapons, skills, etc.) were cleared and subsequently reloaded.<br/>Stat modifications that are valid for every game session should be applied here. |
 | `SessionLoading` | Thrown when the engine has started setting up a game session (i.e., new game, loading a savegame, or joining a multiplayer game). |
 | `SessionLoaded` | Thrown when the game session was set up. |

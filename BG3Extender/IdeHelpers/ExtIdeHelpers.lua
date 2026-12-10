@@ -26033,6 +26033,10 @@ function Ext_Types.GenerateIdeHelpers(outputPath, opts) end
 --- @field Version fun():int32
 local Ext_Utils = {}
 
+--- Prints the given values to the console and the log (defined in Lua, so the native pass misses it)
+--- @param ... any
+function Ext_Utils.Print(...) end
+
 
 
 --- @class Ext_Vars
@@ -36914,6 +36918,17 @@ Ext.Events.ViewportResized = {}
 --- @param channel string Network channel name
 --- @param handler NetListenerCallback Lua handler
 function Ext.RegisterNetListener(channel, handler) end
+
+--- Events that mods declare for other mods: `Ext.ModEvents.<ModTable>.<EventName>:Subscribe(fn)`
+--- The mod that owns the event declares it with Ext.RegisterModEvent while it bootstraps.
+--- @type table<string, table<string, SubscribableEvent<LuaEventBase>>>
+Ext.ModEvents = {}
+
+--- Declares an event of the mod that is bootstrapping, so other mods can subscribe to it
+--- through Ext.ModEvents. Only allowed from that mod's Bootstrap files.
+--- @param mod string ModTable name of the mod that is bootstrapping (from its Config.json)
+--- @param event string Event name
+function Ext.RegisterModEvent(mod, event) end
 
 --- Loads the specified Lua file; each file is only executed once, subsequent calls return the values returned by the first load
 --- @param mod string Path of Lua file relative to Mods/<Mod>/ScriptExtender/Lua of the current mod, or the UUID of the mod to load from if `path` is specified
