@@ -126,7 +126,9 @@ void SystemEventHooks::RunHooks(ecs::SystemTypeIndex type, Array<SubscriptionInd
     LuaVirtualPin lua(state_.GetExtensionState());
 
     if (lua) {
-        for (auto index : hooks) {
+        // Handlers may subscribe and unsubscribe, which changes the list
+        auto indices = hooks;
+        for (auto index : indices) {
             auto hook = subscriptions_.Find(index);
             if (hook != nullptr) {
                 CallHandler(type, *hook, index);
