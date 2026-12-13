@@ -86,11 +86,13 @@ private:
     DeferredLuaDelegateQueue& eventQueue_;
     uint64_t handleFlags_{ 0 };
     double lastUpdate_{ .0f };
+    bool updated_{ false };
 
     BaseTimer* Find(TimerHandle handle);
     void FireTimer(TimerQueueEntry const& entry);
     void RepeatOrReleaseTimer(BaseTimer& timer);
     void QueueTimer(BaseTimer const& timer);
+    void OffsetTimers(double time);
     TimerHandle RestorePersistent(PersistentTimer const& timer);
 };
 
