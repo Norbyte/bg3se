@@ -614,6 +614,7 @@ namespace
     // Iterates the plain table of components made by OpaquePairs
     int EntityComponentsNext(lua_State* L)
     {
+        luaL_checktype(L, 1, LUA_TTABLE);
         lua_settop(L, 2);
         if (lua_next(L, 1)) {
             return 2;
