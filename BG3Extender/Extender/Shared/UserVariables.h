@@ -313,7 +313,8 @@ private:
     {
         EntityHandle Entity;
         FixedString Variable;
-        UserVariablePrototype const* Proto;
+        // By value: the prototype map may be reallocated before the flush
+        UserVariablePrototype Proto;
     };
     
     struct EntityVariables
@@ -365,7 +366,8 @@ private:
     {
         uint32_t ModIndex;
         FixedString Variable;
-        UserVariablePrototype const* Proto;
+        // By value: the prototype map may be reallocated before the flush
+        UserVariablePrototype Proto;
     };
     
     struct ModVariables
