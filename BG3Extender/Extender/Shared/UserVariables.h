@@ -279,7 +279,8 @@ struct CachedUserVariable
 
     void Push(lua_State* L) const;
     bool LikelyChanged(CachedUserVariable const& o) const;
-    UserVariable ToUserVariable(lua_State* L, bool binary = true) const;
+    // Returns an empty value if the variable can't be saved (eg. a table with unsupported values)
+    std::optional<UserVariable> ToUserVariable(lua_State* L, bool binary = true) const;
     STDString StringifyReference(lua_State* L, bool binary) const;
     void ParseReference(lua_State* L, StringView json, bool binary);
 };
@@ -386,6 +387,7 @@ private:
     CachedUserVariable* GetFromCache(uint32_t modIndex, FixedString const& key);
     CachedUserVariable* PutCache(lua_State* L, uint32_t modIndex, FixedString const& key, Guid const& modUuid, UserVariablePrototype const& proto, UserVariable const& value);
     CachedUserVariable* PutCache(uint32_t modIndex, FixedString const& key, Guid const& modUuid, UserVariablePrototype const& proto, CachedUserVariable && value, bool isWrite);
+    void MoveToGlobal(lua_State* L, uint32_t modIndex, FixedString const& key, UserVariablePrototype const& proto, CachedUserVariable& var);
 };
 
 END_NS()
