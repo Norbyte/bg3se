@@ -20,7 +20,7 @@ BOOL APIENTRY DllMain(HMODULE hModule,
         gDWriteWrapper = std::make_unique<DWriteWrapper>();
 
         if (ShouldLoad()) {
-            StartUpdaterThread();
+            InitializeUpdater();
         }
         break;
 

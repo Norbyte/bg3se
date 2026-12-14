@@ -160,10 +160,6 @@ public:
 
     enum class CoreLibInitTag {};
     WrappableFunction<CoreLibInitTag, CoreLibInitProc> CoreLibInit;
-    enum class AppUpdatePathsTag {};
-    WrappableFunction<AppUpdatePathsTag, App__UpdatePathsProc> AppUpdatePaths;
-    enum class AppLoadGraphicSettingsTag {};
-    WrappableFunction<AppLoadGraphicSettingsTag, App__LoadGraphicSettingsProc> AppLoadGraphicSettings;
 
 private:
     esv::ScriptExtender server_;
@@ -199,8 +195,6 @@ private:
 
     void WarnIfOffline();
     void OnCoreLibInit(void * self);
-    void OnAppUpdatePaths(App* self);
-    void OnAppLoadGraphicSettings(App* self);
     void HookStateMachineUpdates();
     void OnStatsLoad(stats::RPGStats__LoadProc* wrapped, stats::RPGStats* mgr, Array<STDString>* paths);
     void OnStatsLoadGuarded(stats::RPGStats__LoadProc* wrapped, stats::RPGStats* mgr, Array<STDString>* paths);

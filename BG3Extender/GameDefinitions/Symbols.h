@@ -39,7 +39,6 @@ struct StaticSymbols : Noncopyable<StaticSymbols>
     FileSystem__CollectFilesWithGlobProc* ls__FileSystem__CollectFilesWithGlob{ nullptr };
     STDString** ls__PathRoots{ nullptr };
     App__CtorProc* App__Ctor{ nullptr };
-    App__UpdatePathsProc* App__UpdatePaths{ nullptr };
 
     ecl::EoCClient** ecl__EoCClient{ nullptr };
     esv::EoCServer** esv__EoCServer{ nullptr };
@@ -59,7 +58,6 @@ struct StaticSymbols : Noncopyable<StaticSymbols>
     esv::GameStateThreaded__GameStateWorker__DoWorkProc* esv__GameStateThreaded__GameStateWorker__DoWork{ nullptr };
     ecl::GameStateMachine__UpdateProc* ecl__GameStateMachine__Update{ nullptr };
     esv::GameStateMachine__UpdateProc* esv__GameStateMachine__Update{ nullptr };
-    App__LoadGraphicSettingsProc* App__LoadGraphicSettings{ nullptr };
     input::InputManager** ls__gInputManager{ nullptr };
 
     ecs::EntityWorld__UpdateProc* ecs__EntityWorld__Update{ nullptr };

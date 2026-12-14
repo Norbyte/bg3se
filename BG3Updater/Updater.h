@@ -134,6 +134,7 @@ public:
     void LoadCaches();
     void FetchUpdates();
     bool LoadExtender();
+    void HookSDL();
 
     enum class SDLInitTag {};
 
@@ -169,14 +170,13 @@ private:
     void UpdateExeDir(std::string_view exeDirOverride);
     void LoadConfig();
     void LoadGameVersion();
-    void HookSDL();
     void UnhookSDL();
     void OnSDLInit(Uint32, int);
     void UpdateErrorText();
     std::wstring GetDebugDllPath();
 };
 
-void StartUpdaterThread();
+void InitializeUpdater();
 
 extern std::unique_ptr<ScriptExtenderUpdater> gUpdater;
 

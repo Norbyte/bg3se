@@ -39,7 +39,6 @@ void ApplyConfig(ExtenderConfig& config, Document& root)
 
     ConfigGet(root, "LogDirectory", config.LogDirectory);
     ConfigGet(root, "LuaBuiltinResourceDirectory", config.LuaBuiltinResourceDirectory);
-    ConfigGet(root, "CustomProfile", config.CustomProfile);
 
     config.EnablePerfMessages = config.CreateConsole;
 

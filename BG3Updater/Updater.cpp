@@ -450,7 +450,6 @@ void ScriptExtenderUpdater::Initialize(std::string_view exeDirOverride)
     UpdateExeDir(exeDirOverride);
     LoadConfig();
     LoadGameVersion();
-    HookSDL();
 }
 
 void ScriptExtenderUpdater::UpdateExeDir(std::string_view exeDirOverride)
@@ -530,8 +529,22 @@ void ScriptExtenderUpdater::UnhookSDL()
     DetourTransactionCommit();
 }
 
+DWORD WINAPI UpdaterThread(LPVOID param);
+
 void ScriptExtenderUpdater::OnSDLInit(Uint32, int)
 {
+    // SDL_Init() is called from WinMain(), so the game's CRT is initialized and App is constructed.
+    // Don't start the updater thread any earlier (i.e. from DllMain): thread start and exit run
+    // the game's thread-local initializers and destructors, which assume an initialized CRT.
+    RequestClientSuspend(true);
+    HANDLE thread = CreateThread(NULL, 0, &UpdaterThread, NULL, 0, NULL);
+    if (thread != NULL) {
+        CloseHandle(thread);
+    } else {
+        DEBUG("Failed to start updater thread; error code %d", GetLastError());
+        RequestClientSuspend(false);
+    }
+
     while (needsClientSuspend_) {
         Sleep(10);
     }
@@ -563,14 +576,14 @@ DWORD WINAPI UpdaterThread(LPVOID param)
     return 0;
 }
 
-void StartUpdaterThread()
+void InitializeUpdater()
 {
     gGameHelpers = std::make_unique<GameHelpers>();
 
     gUpdater = std::make_unique<ScriptExtenderUpdater>();
     gUpdater->Initialize({});
-    gUpdater->RequestClientSuspend(true);
-    CreateThread(NULL, 0, &UpdaterThread, NULL, 0, NULL);
+    // The updater thread is started from the SDL_Init() hook
+    gUpdater->HookSDL();
 }
 
 

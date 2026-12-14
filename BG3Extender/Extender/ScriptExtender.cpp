@@ -38,8 +38,6 @@ void InitCrashReporting();
 void ShutdownCrashReporting();
 
 decltype(ScriptExtender::CoreLibInit)* decltype(ScriptExtender::CoreLibInit)::gHook;
-decltype(ScriptExtender::AppUpdatePaths)* decltype(ScriptExtender::AppUpdatePaths)::gHook;
-decltype(ScriptExtender::AppLoadGraphicSettings)* decltype(ScriptExtender::AppLoadGraphicSettings)::gHook;
 
 std::unique_ptr<ScriptExtender> gExtender;
 
@@ -121,26 +119,6 @@ void ScriptExtender::Initialize()
     server_.Initialize();
     client_.Initialize();
 
-    DetourTransactionBegin();
-    DetourUpdateThread(GetCurrentThread());
-
-    if (GetStaticSymbols().App__Ctor != nullptr) {
-        CoreLibInit.Wrap(GetStaticSymbols().App__Ctor);
-        CoreLibInit.SetPreHook(&ScriptExtender::OnCoreLibInit, this);
-    }
-
-    if (GetStaticSymbols().App__UpdatePaths != nullptr) {
-        AppUpdatePaths.Wrap(GetStaticSymbols().App__UpdatePaths);
-        AppUpdatePaths.SetPostHook(&ScriptExtender::OnAppUpdatePaths, this);
-    }
-
-    if (GetStaticSymbols().App__LoadGraphicSettings != nullptr) {
-        AppLoadGraphicSettings.Wrap(GetStaticSymbols().App__LoadGraphicSettings);
-        AppLoadGraphicSettings.SetPostHook(&ScriptExtender::OnAppLoadGraphicSettings, this);
-    }
-
-    DetourTransactionCommit();
-
 #if USE_OPTICK
     if (config_.Optick) {
         ::Optick::Server::Enable();
@@ -172,8 +150,24 @@ void ScriptExtender::Initialize()
 
     auto app = GetStaticSymbols().AppInstance;
     if (app && *app) {
-        DEBUG("We're already past App load, triggering CoreLibInit");
-        OnCoreLibInit(nullptr);
+        // The updater loads us from its SDL_Init() hook, which runs after App construction
+        PostStartup();
+    } else if (GetStaticSymbols().App__Ctor != nullptr) {
+        // Loaded before App construction (by an older updater, or installed as DWrite.dll
+        // without an updater); GlobalAllocator may not be available yet, so wait for App::App()
+        DEBUG("Loaded before App construction; deferring post-startup initialization");
+        DetourTransactionBegin();
+        DetourUpdateThread(GetCurrentThread());
+        CoreLibInit.Wrap(GetStaticSymbols().App__Ctor);
+        CoreLibInit.SetPreHook(&ScriptExtender::OnCoreLibInit, this);
+        DetourTransactionCommit();
+
+        // App may have been constructed while the hook was being installed
+        if (app && *app) {
+            PostStartup();
+        }
+    } else {
+        ERR("App symbols not found; post-startup initialization skipped");
     }
 
     if (config_.SendCrashReports) {
@@ -422,16 +416,6 @@ void ScriptExtender::OnCoreLibInit(void * self)
     PostStartup();
 }
 
-void ScriptExtender::OnAppUpdatePaths(App* self)
-{
-    if (!config_.CustomProfile.empty() && GetStaticSymbols().ls__PathRoots) {
-        auto& gameLocalPath = GetStaticSymbols().ls__PathRoots[4];
-        if (gameLocalPath->ends_with("Baldur's Gate 3")) {
-            *gameLocalPath = gameLocalPath->substr(0, gameLocalPath->size() - 15) + config_.CustomProfile.c_str();
-        }
-    }
-}
-
 class ClientEventManagerHook
 {
 public:
@@ -489,11 +473,6 @@ public:
 
     uint64_t dummy{ 0 };
 };
-
-void ScriptExtender::OnAppLoadGraphicSettings(App * self)
-{
-    HookStateMachineUpdates();
-}
 
 void ScriptExtender::HookStateMachineUpdates()
 {
@@ -580,6 +559,9 @@ void ScriptExtender::PostStartup()
     if (postStartupDone_) return;
 
     std::lock_guard _(globalStateLock_);
+    // Initialize() and the App::App() hook can race when the extender is loaded early
+    if (postStartupDone_) return;
+
     // We need to initialize the function library here, as GlobalAllocator isn't available in Init().
     if (Libraries.PostStartupFindLibraries()) {
         lua::InitObjectProxyPropertyMaps();

@@ -31,9 +31,7 @@ using AiGrid__FindPathImmediateProc = bool(AiGrid* self, AiPathId pathId);
 
 using Visual__UpdateBlendshapeWeightsFromSkeletonProc = void(Visual* self);
 
-using App__LoadGraphicSettingsProc = void (App*);
 using App__CtorProc = App* (App*);
-using App__UpdatePathsProc = void (App*);
 
 using AppliedMaterial__LoadTextureProc = TextureDescriptor * (AppliedMaterial* self, FixedString const& textureGuid);
 using AppliedMaterial__LoadVirtualTextureProc = void* (AppliedMaterial* self, FixedString const& textureGuid);

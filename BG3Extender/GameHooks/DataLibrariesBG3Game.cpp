@@ -134,7 +134,6 @@ namespace bg3se
         SYM_OFF(ls__FileSystem__CollectFilesWithGlob);
         SYM_OFF(ls__PathRoots);
         SYM_OFF(App__Ctor);
-        SYM_OFF(App__UpdatePaths);
 
         SYM_OFF(ecl__EoCClient);
         SYM_OFF(esv__EoCServer);
@@ -151,7 +150,6 @@ namespace bg3se
         SYM_OFF(esv__GameStateThreaded__GameStateWorker__DoWork);
         SYM_OFF(ecl__GameStateMachine__Update);
         SYM_OFF(esv__GameStateMachine__Update);
-        SYM_OFF(App__LoadGraphicSettings);
         SYM_OFF(ls__gInputManager);
 
         SYM_OFF(ecs__EntityWorld__Update);
