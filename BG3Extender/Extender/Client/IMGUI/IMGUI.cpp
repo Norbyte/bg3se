@@ -2317,6 +2317,10 @@ void IMGUIManager::UpdateStyle()
         }
     }
 
+    // ScaleAllSizes() truncates MouseCursorScale to 0 below combined scale 1.0, collapsing tooltip/drag-drop cursor offset.
+    style.MouseCursorScale = std::max(1.0f,
+        unscaledStyle.MouseCursorScale * requestedScale_ * requestedUiScaleMultiplier_);
+
     style.FontScaleMain = requestedScale_ * requestedFontScaleMultiplier_;
     scale_ = requestedScale_;
     uiScaleMultiplier_ = requestedUiScaleMultiplier_;
