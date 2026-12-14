@@ -1054,7 +1054,7 @@ bool CachedUserVariable::LikelyChanged(CachedUserVariable const& o) const
     }
 }
 
-UserVariable CachedUserVariable::ToUserVariable(lua_State* L, bool binary) const
+std::optional<UserVariable> CachedUserVariable::ToUserVariable(lua_State* L, bool binary) const
 {
     UserVariable var;
     switch (Type) {
@@ -1091,7 +1091,7 @@ UserVariable CachedUserVariable::ToUserVariable(lua_State* L, bool binary) const
                 var.Type = UserVariableType::Composite;
             }
         } else {
-            var.Type = UserVariableType::Null;
+            return {};
         }
         
         break;
@@ -1191,7 +1191,7 @@ CachedUserVariable* CachedUserVariableManager::PutCache(EntityHandle entity, Fix
         flushQueue_.push_back(FlushRequest{
             .Entity = entity,
             .Variable = key,
-            .Proto = &proto
+            .Proto = proto
         });
     }
 
@@ -1270,8 +1270,13 @@ void CachedUserVariableManager::MoveToGlobal(lua_State* L, EntityHandle entity, 
     }
 
     auto userVar = var.ToUserVariable(L);
-    userVar.Dirty = true;
-    global_.Set(uuid, key, proto, std::move(userVar));
+    if (!userVar) {
+        ERR("User variable '%s' of entity %s can't be saved; keeping its last valid value", key.GetString(), uuid.ToString().c_str());
+        return;
+    }
+
+    userVar->Dirty = true;
+    global_.Set(uuid, key, proto, std::move(*userVar));
 }
 
 void CachedUserVariableManager::Set(lua_State* L, EntityHandle entity, FixedString const& key, UserVariablePrototype const& proto, CachedUserVariable && var)
@@ -1318,9 +1323,13 @@ void CachedUserVariableManager::Flush()
             if (var && var->Dirty) {
                 USER_VAR_DBG("Flush cached var %016llx/%s", req.Entity.Handle, req.Variable.GetString());
                 auto userVar = var->ToUserVariable(lua->GetState());
-                userVar.Dirty = true;
-                global_.Set(entityGuid, req.Variable, *req.Proto, std::move(userVar));
                 var->Dirty = false;
+                if (userVar) {
+                    userVar->Dirty = true;
+                    global_.Set(entityGuid, req.Variable, req.Proto, std::move(*userVar));
+                } else {
+                    ERR("User variable '%s' of entity %s can't be saved; keeping its last valid value", req.Variable.GetString(), entityGuid.ToString().c_str());
+                }
             }
         }
 
@@ -1409,7 +1418,7 @@ CachedUserVariable* CachedModVariableManager::PutCache(uint32_t modIndex, FixedS
         flushQueue_.push_back(FlushRequest{
             .ModIndex = modIndex,
             .Variable = key,
-            .Proto = &proto
+            .Proto = proto
         });
     }
 
@@ -1479,6 +1488,19 @@ void CachedModVariableManager::Set(lua_State* L, uint32_t modIndex, FixedString 
     Set(L, modIndex, key, *proto, std::move(var));
 }
 
+void CachedModVariableManager::MoveToGlobal(lua_State* L, uint32_t modIndex, FixedString const& key, UserVariablePrototype const& proto, CachedUserVariable& var)
+{
+    auto modUuid = ModIndexToGuid(modIndex);
+    auto userVar = var.ToUserVariable(L);
+    if (!userVar) {
+        ERR("Variable '%s' of mod %s can't be saved; keeping its last valid value", key.GetString(), modUuid.ToString().c_str());
+        return;
+    }
+
+    userVar->Dirty = true;
+    global_.Set(modUuid, key, proto, std::move(*userVar));
+}
+
 void CachedModVariableManager::Set(lua_State* L, uint32_t modIndex, FixedString const& key, UserVariablePrototype const& proto, CachedUserVariable && var)
 {
     if (!proto.Has(UserVariableFlags::DontCache)) {
@@ -1487,16 +1509,12 @@ void CachedModVariableManager::Set(lua_State* L, uint32_t modIndex, FixedString 
 
         if (cachedVar->Dirty && proto.NeedsSyncFor(contextType_) && proto.Has(UserVariableFlags::SyncOnWrite)) {
             USER_VAR_DBG("Set global mod var %d/%s", modIndex, key.GetString());
-            auto userVar = cachedVar->ToUserVariable(L);
             cachedVar->Dirty = false;
-            userVar.Dirty = true;
-            global_.Set(ModIndexToGuid(modIndex), key, proto, std::move(userVar));
+            MoveToGlobal(L, modIndex, key, proto, *cachedVar);
         }
     } else {
         USER_VAR_DBG("Set global var %d/%s", modIndex, key.GetString());
-        auto userVar = var.ToUserVariable(L);
-        userVar.Dirty = true;
-        global_.Set(ModIndexToGuid(modIndex), key, proto, std::move(userVar));
+        MoveToGlobal(L, modIndex, key, proto, var);
     }
 }
 
@@ -1527,9 +1545,13 @@ void CachedModVariableManager::Flush()
             if (var && var->Dirty) {
                 USER_VAR_DBG("Flush cached mod var %d/%s", req.ModIndex, req.Variable.GetString());
                 auto userVar = var->ToUserVariable(lua->GetState());
-                userVar.Dirty = true;
-                global_.Set(modUuid, req.Variable, *req.Proto, std::move(userVar));
                 var->Dirty = false;
+                if (userVar) {
+                    userVar->Dirty = true;
+                    global_.Set(modUuid, req.Variable, req.Proto, std::move(*userVar));
+                } else {
+                    ERR("Variable '%s' of mod %s can't be saved; keeping its last valid value", req.Variable.GetString(), modUuid.ToString().c_str());
+                }
             }
         }
 

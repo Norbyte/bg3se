@@ -82,7 +82,8 @@ void Parse(lua_State * L, Val const& val, unsigned depth)
         break;
 
     case Type::kStringType:
-        push(L, val.GetString());
+        // Strings may contain zero bytes
+        lua_pushlstring(L, val.GetString(), val.GetStringLength());
         break;
 
     default:
@@ -319,15 +320,16 @@ template <class Writer>
 void StringifyTableAsObjectOrdered(lua_State * L, int index, unsigned depth, StringifyContext& ctx, Writer& writer)
 {
     // Collect keys from object
-    Array<std::variant<char const*, int64_t, double>> keys;
+    Array<std::variant<std::string_view, int64_t, double>> keys;
 
     lua_pushnil(L);
     if (index < 0) index--;
 
     while (lua_next(L, index) != 0) {
         if (lua_type(L, -2) == LUA_TSTRING) {
-            auto key = lua_tostring(L, -2);
-            keys.push_back(key);
+            size_t len{ 0 };
+            auto key = lua_tolstring(L, -2, &len);
+            keys.push_back(std::string_view(key, len));
         } else if (lua_type(L, -2) == LUA_TNUMBER) {
             if (lua_isinteger(L, -2)) {
                 keys.push_back(lua_tointeger(L, -2));
@@ -342,14 +344,14 @@ void StringifyTableAsObjectOrdered(lua_State * L, int index, unsigned depth, Str
     }
 
     // Sort keys
-    std::sort(keys.begin(), keys.end(), [] (std::variant<char const*, int64_t, double> const& a, std::variant<char const*, int64_t, double> const& b) {
+    std::sort(keys.begin(), keys.end(), [] (std::variant<std::string_view, int64_t, double> const& a, std::variant<std::string_view, int64_t, double> const& b) {
         // Separate int, double, string keys
         if (a.index() != b.index()) {
             return a.index() < b.index();
         }
 
         switch (a.index()) {
-        case 0: return strcmp(std::get<char const*>(a), std::get<char const*>(b)) < 0;
+        case 0: return std::get<std::string_view>(a) < std::get<std::string_view>(b);
         case 1: return std::get<int64_t>(a) < std::get<int64_t>(b);
         case 2: return std::get<double>(a) < std::get<double>(b);
         default: throw std::runtime_error("Missing key");
@@ -363,10 +365,10 @@ void StringifyTableAsObjectOrdered(lua_State * L, int index, unsigned depth, Str
         switch (key.index()) {
         case 0:
         {
-            auto k = std::get<char const*>(key);
-            push(L, k);
+            auto k = std::get<std::string_view>(key);
+            lua_pushlstring(L, k.data(), k.size());
             lua_rawget(L, index);
-            writer.Key(k);
+            writer.Key(k.data(), (uint32_t)k.size());
             break;
         }
         case 1:
@@ -381,11 +383,15 @@ void StringifyTableAsObjectOrdered(lua_State * L, int index, unsigned depth, Str
         case 2:
         {
             auto k = std::get<double>(key);
+            // Same format as StringifyTableAsObjectUnordered()
+            lua_pushnumber(L, k);
+            size_t len{ 0 };
+            auto iv = lua_tolstring(L, -1, &len);
+            writer.Key(iv, (uint32_t)len);
+            lua_pop(L, 1);
+
             push(L, k);
             lua_rawget(L, index);
-            char iv[100];
-            auto len = _snprintf_s(iv, std::size(iv), "%lf", k);
-            writer.Key(iv, (uint32_t)len);
             break;
         }
         default:
