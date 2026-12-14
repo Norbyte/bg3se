@@ -358,11 +358,14 @@ std::optional<FixedString*> RPGStats::GetFixedString(int stringId)
 
 int RPGStats::CreatePooledFixedString(FixedString const& value)
 {
-    auto cachedId = gStatStructureCache.GetValuePool().FixedStrings.try_get(value);
+    auto& pool = gStatStructureCache.GetValuePool();
+    std::lock_guard _(pool.Lock);
+    auto cachedId = pool.FixedStrings.try_get(value);
     if (cachedId) return *cachedId;
 
     auto id = (int)FixedStrings.size();
     FixedStrings.push_back(value);
+    pool.FixedStrings.set(value, id);
 
     return id;
 }
@@ -378,13 +381,16 @@ std::optional<int64_t*> RPGStats::GetInt64(int attributeId)
 
 int RPGStats::CreatePooledInt64(int64_t value)
 {
-    auto cachedId = gStatStructureCache.GetValuePool().Int64s.try_get(value);
+    auto& pool = gStatStructureCache.GetValuePool();
+    std::lock_guard _(pool.Lock);
+    auto cachedId = pool.Int64s.try_get(value);
     if (cachedId) return *cachedId;
 
     auto val = GameAlloc<int64_t>();
     *val = value;
     auto id = (int)Int64s.size();
     Int64s.push_back(val);
+    pool.Int64s.set(value, id);
 
     return id;
 }
@@ -400,11 +406,15 @@ std::optional<float*> RPGStats::GetFloat(int attributeId)
 
 int RPGStats::CreatePooledFloat(float value)
 {
-    auto cachedId = gStatStructureCache.GetValuePool().Floats.try_get(value);
+    auto& pool = gStatStructureCache.GetValuePool();
+    auto key = StatValuePools::FloatKey(value);
+    std::lock_guard _(pool.Lock);
+    auto cachedId = pool.Floats.try_get(key);
     if (cachedId) return *cachedId;
 
     auto id = (int)Floats.size();
     Floats.push_back(value);
+    pool.Floats.set(key, id);
 
     return id;
 }
@@ -420,11 +430,14 @@ std::optional<Guid*> RPGStats::GetGuid(int attributeId)
 
 int RPGStats::CreatePooledGuid(Guid value)
 {
-    auto cachedId = gStatStructureCache.GetValuePool().Guids.try_get(value);
+    auto& pool = gStatStructureCache.GetValuePool();
+    std::lock_guard _(pool.Lock);
+    auto cachedId = pool.Guids.try_get(value);
     if (cachedId) return *cachedId;
 
     auto id = (int)GUIDs.size();
     GUIDs.push_back(value);
+    pool.Guids.set(value, id);
 
     return id;
 }
@@ -440,11 +453,14 @@ std::optional<TranslatedString*> RPGStats::GetTranslatedString(int attributeId)
 
 int RPGStats::CreatePooledTranslatedString(TranslatedString const& value)
 {
-    auto cachedId = gStatStructureCache.GetValuePool().TranslatedStrings.try_get(value);
+    auto& pool = gStatStructureCache.GetValuePool();
+    std::lock_guard _(pool.Lock);
+    auto cachedId = pool.TranslatedStrings.try_get(value);
     if (cachedId) return *cachedId;
 
     auto id = (int)TranslatedStrings.size();
     TranslatedStrings.push_back(value);
+    pool.TranslatedStrings.set(value, id);
 
     return id;
 }

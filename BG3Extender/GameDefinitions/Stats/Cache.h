@@ -45,9 +45,19 @@ struct StatValuePools
     void Clear();
     void Refresh();
 
+    // Floats are keyed by their bit pattern: Hash(float) truncates to an integer, which would put
+    // every value in (-1, 1) into the same bucket.
+    static inline uint32_t FloatKey(float value)
+    {
+        return *reinterpret_cast<uint32_t const*>(&value);
+    }
+
+    // Guards the pools and the matching RPGStats value arrays; the server and client Lua threads
+    // can both create pooled values in single player.
+    SpinLock Lock;
     HashMap<FixedStringNoRef, int32_t> FixedStrings;
     HashMap<int64_t, int32_t> Int64s;
-    HashMap<float, int32_t> Floats;
+    HashMap<uint32_t, int32_t> Floats;
     HashMap<Guid, int32_t> Guids;
     HashMap<TranslatedString, int32_t> TranslatedStrings;
 };

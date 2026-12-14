@@ -70,6 +70,14 @@ void SRWSpinLock::ReadWait()
 }
 
 
+void SpinLock::LockContended()
+{
+    do {
+        SpinWait([&] () { return !Locked.load(std::memory_order_relaxed); });
+    } while (Locked.exchange(true, std::memory_order_acquire));
+}
+
+
 SRWLock::SRWLock()
 {
     InitializeSRWLock(&Lock);

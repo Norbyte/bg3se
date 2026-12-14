@@ -42,6 +42,35 @@ private:
     void ReadWait();
 };
 
+// Exclusive, non-recursive lock for short critical sections that are almost never contended.
+// The uncontended path is one atomic exchange to lock and a plain store to unlock.
+class SpinLock
+{
+public:
+    SpinLock() = default;
+    SpinLock(SpinLock const&) = delete;
+    SpinLock(SpinLock &&) = delete;
+    SpinLock& operator = (SpinLock const&) = delete;
+    SpinLock& operator = (SpinLock &&) = delete;
+
+    inline void lock()
+    {
+        if (Locked.exchange(true, std::memory_order_acquire)) [[unlikely]] {
+            LockContended();
+        }
+    }
+
+    inline void unlock()
+    {
+        Locked.store(false, std::memory_order_release);
+    }
+
+private:
+    std::atomic<bool> Locked{ false };
+
+    void LockContended();
+};
+
 class SRWLock
 {
 public:

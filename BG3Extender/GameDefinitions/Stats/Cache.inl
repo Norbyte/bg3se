@@ -53,6 +53,7 @@ void StatModifierListCache::Build(ModifierList const& modifierList, StatStructur
 
 void StatValuePools::Clear()
 {
+	std::lock_guard _(Lock);
 	FixedStrings.clear();
 	Int64s.clear();
 	Floats.clear();
@@ -63,6 +64,7 @@ void StatValuePools::Clear()
 void StatValuePools::Refresh()
 {
 	auto stats = GetStaticSymbols().GetStats();
+	std::lock_guard _(Lock);
 
 	FixedStrings.clear();
 	for (uint32_t i = 1; i < stats->FixedStrings.size(); i++) {
@@ -76,7 +78,7 @@ void StatValuePools::Refresh()
 
 	Floats.clear();
 	for (uint32_t i = 1; i < stats->Floats.size(); i++) {
-		Floats.set(stats->Floats[i], (int32_t)i);
+		Floats.set(FloatKey(stats->Floats[i]), (int32_t)i);
 	}
 
 	Guids.clear();
