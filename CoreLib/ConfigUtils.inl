@@ -56,8 +56,18 @@ void ApplyConfigFile(std::wstring const& configPath, TConfig& config, void (*app
         return;
     }
 
+    // Some editors and PowerShell save UTF-8 files with a BOM, which the parser doesn't accept
+    if (configJson.starts_with("\xEF\xBB\xBF")) {
+        configJson.erase(0, 3);
+    }
+
+    // An empty file means no settings
+    if (configJson.find_first_not_of(" \t\r\n") == std::string::npos) {
+        return;
+    }
+
     Document root;
-    if (root.ParseInsitu(configJson.data()).HasParseError()) {
+    if (root.ParseInsitu(configJson.data()).HasParseError() || !root.IsObject()) {
         std::wstringstream err;
         err << L"Failed to load configuration file '" << configPath << "'";
         Fail(ToStdUTF8(err.str()).c_str());
