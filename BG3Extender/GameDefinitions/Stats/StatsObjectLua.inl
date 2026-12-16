@@ -131,9 +131,7 @@ bool Object::TrySetValue(lua_State* L, StatModifierCache const& attribute, int i
         } else if (attribute.Type == RPGEnumerationType::StatsFunctors) {
             // The .txt syntax is supported: let the game parse it, same as SetRawAttribute
             // (e.g. stat.SpellProperties = "ApplyStatus(X,100,1)"; #339)
-            size_t len;
-            auto value = luaL_checklstring(L, index, &len);
-            return lua::stats::ObjectHelpers::SetRawAttribute(this, attribute.Name, StringView(value, len));
+            return lua::stats::ObjectHelpers::SetRawAttribute(this, attribute.Name, get<StringView>(L, index));
         } else {
             auto value = luaL_checkstring(L, index);
             return SetString(attribute, value);

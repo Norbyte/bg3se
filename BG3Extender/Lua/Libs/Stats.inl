@@ -114,12 +114,12 @@ Array<FixedString> GetStats(std::optional<FixedString> statType)
         names = FetchTreasureTableEntries(stats);
     } else if (*statType == GFS.strTreasureCategory) {
         names = FetchTreasureCategoryEntries(stats);
-    } else if (*statType == FixedString{ "SpellSet" } && stats->SpellSetManager) {
+    } else if (*statType == GFS.strSpellSet && stats->SpellSetManager) {
         // Spell and equipment sets aren't modifier lists; they have their own managers (#563)
         for (auto spellSet : stats->SpellSetManager->Values) {
             names.push_back(spellSet->Name);
         }
-    } else if (*statType == FixedString{ "EquipmentSet" } && stats->EquipmentSetManager) {
+    } else if (*statType == GFS.strEquipmentSet && stats->EquipmentSetManager) {
         for (auto equipmentSet : stats->EquipmentSetManager->Values) {
             names.push_back(equipmentSet->Name);
         }
