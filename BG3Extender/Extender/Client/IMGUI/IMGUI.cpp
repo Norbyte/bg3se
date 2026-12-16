@@ -1361,7 +1361,7 @@ bool ChildWindow::BeginRender(DrawingContext& context)
 {
     ImGuiID id = ImGui::GetCurrentWindow()->GetID(Label.c_str());
     ProcessRenderSettings(context);
-    auto rendering = ImGui::BeginChildEx(Label.c_str(), id, context.Scale(ToImVec(Size)), (ImGuiWindowFlags)Flags, (ImGuiChildFlags)ChildFlags);
+    auto rendering = ImGui::BeginChildEx(Label.c_str(), id, context.Scale(ToImVec(Size)), (ImGuiChildFlags)ChildFlags, (ImGuiWindowFlags)Flags);
 
     if (rendering) {
         BeginDrawingWindow();
