@@ -1463,7 +1463,6 @@ void Selectable::StyledRender(DrawingContext& context)
                 Manager->GetEventQueue().Call(OnDoubleClick, lua::ImguiHandle(Handle));
             }
         } else {
-            Selected = !Selected;
             if (OnClick) {
                 Manager->GetEventQueue().Call(OnClick, lua::ImguiHandle(Handle));
             }
