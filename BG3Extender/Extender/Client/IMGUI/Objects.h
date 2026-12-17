@@ -554,6 +554,8 @@ public:
     lua::ImguiHandle AddRow();
 
     uint32_t Columns{ 1 };
+    // Positive only for auto-width flow tables. Uses the same units as Size.
+    float MinAutoColumnWidth{ 0.0f };
     GuiTableFlags Flags{ 0 };
     uint32_t FreezeRows{ 0 };
     uint32_t FreezeCols{ 0 };
@@ -570,6 +572,7 @@ public:
 private:
     bool rendering_{ false };
     bool needsSortingUpdate_{ true };
+    uint32_t lastAutoColumns_{ 0 };
 
     void UpdateSorting();
 };
