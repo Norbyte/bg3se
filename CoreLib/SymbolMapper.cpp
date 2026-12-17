@@ -182,6 +182,8 @@ void Pattern::ScanPrefix4(uint8_t const * start, uint8_t const * end, std::funct
 
 void Pattern::Scan(uint8_t const * start, size_t length, std::function<ScanAction (uint8_t const *)> callback) const
 {
+    if (pattern_.empty() || length < pattern_.size()) return;
+
     // Check prefix length
     auto prefixLength = 0;
     for (auto i = 0; i < pattern_.size(); i++) {
@@ -192,7 +194,7 @@ void Pattern::Scan(uint8_t const * start, size_t length, std::function<ScanActio
         }
     }
 
-    auto end = start + length - pattern_.size();
+    auto end = start + (length - pattern_.size()) + 1;
     if (prefixLength >= 4) {
         ScanPrefix4(start, end, callback);
     } else if (prefixLength >= 2) {
