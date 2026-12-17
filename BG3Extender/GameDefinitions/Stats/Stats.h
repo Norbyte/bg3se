@@ -181,15 +181,15 @@ struct RPGStats : public ProtectedGameObject<RPGStats>
     Functor* ConstructFunctor(FunctorId action);
     void SyncWithPrototypeManager(Object* object);
 
-    std::optional<FixedString*> GetFixedString(int stringId);
+    std::optional<FixedString> GetFixedString(int stringId);
     int CreatePooledFixedString(FixedString const& value);
-    std::optional<int64_t*> GetInt64(int int64Id);
+    std::optional<int64_t> GetInt64(int int64Id);
     int CreatePooledInt64(int64_t value);
-    std::optional<float*> GetFloat(int floatId);
+    std::optional<float> GetFloat(int floatId);
     int CreatePooledFloat(float value);
-    std::optional<Guid*> GetGuid(int guidId);
+    std::optional<Guid> GetGuid(int guidId);
     int CreatePooledGuid(Guid value);
-    std::optional<TranslatedString*> GetTranslatedString(int tsId);
+    std::optional<TranslatedString> GetTranslatedString(int tsId);
     int CreatePooledTranslatedString(TranslatedString const& value);
     std::optional<STDString*> GetConditions(int conditionsId);
     int GetOrCreateConditions(STDString const& conditions);

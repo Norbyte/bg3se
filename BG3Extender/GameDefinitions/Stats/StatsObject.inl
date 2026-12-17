@@ -17,18 +17,14 @@ Array<Functor*> FunctorGroup::GetFunctors() const
     return Functors->Values;
 }
 
-FixedString const* Object::GetFixedStringRef(StatModifierCache const& attribute) const
+std::optional<FixedString> Object::GetFixedStringValue(StatModifierCache const& attribute) const
 {
     auto index = IndexedProperties[attribute.Index];
     
     switch (attribute.Type) {
     case RPGEnumerationType::FixedString:
     {
-        auto val = GetStaticSymbols().GetStats()->GetFixedString(index);
-        if (val) {
-            return *val;
-        }
-        break;
+        return GetStaticSymbols().GetStats()->GetFixedString(index);
     }
 
     case RPGEnumerationType::Enumeration:
@@ -36,7 +32,7 @@ FixedString const* Object::GetFixedStringRef(StatModifierCache const& attribute)
         if (index >= 0 && index < (int32_t)attribute.Enum->Labels.size()) {
             auto const& enumLabel = attribute.Enum->Labels[index];
             if (enumLabel) {
-                return &enumLabel;
+                return enumLabel;
             }
         }
 
@@ -45,11 +41,11 @@ FixedString const* Object::GetFixedStringRef(StatModifierCache const& attribute)
 
     case RPGEnumerationType::AIFlags:
     {
-        return &AIFlags;
+        return AIFlags;
     }
     }
 
-    return nullptr;
+    return {};
 }
 
 std::optional<FixedString> Object::GetFixedString(FixedString const& attributeName) const
@@ -59,8 +55,7 @@ std::optional<FixedString> Object::GetFixedString(FixedString const& attributeNa
         return {};
     }
 
-    auto fs = GetFixedStringRef(*attrInfo);
-    return fs ? *fs : std::optional<FixedString>{};
+    return GetFixedStringValue(*attrInfo);
 }
 
 std::optional<int> Object::GetInt(StatModifierCache const& attribute) const
@@ -77,10 +72,7 @@ std::optional<float> Object::GetFloat(StatModifierCache const& attribute) const
 {
     auto index = IndexedProperties[attribute.Index];
     if (attribute.Type == RPGEnumerationType::Float) {
-        auto val = GetStaticSymbols().GetStats()->GetFloat(index);
-        if (val) {
-            return **val;
-        }
+        return GetStaticSymbols().GetStats()->GetFloat(index);
     }
 
     return {};
@@ -90,10 +82,7 @@ std::optional<int64_t> Object::GetInt64(StatModifierCache const& attribute) cons
 {
     auto index = IndexedProperties[attribute.Index];
     if (attribute.Type == RPGEnumerationType::Flags) {
-        auto val = GetStaticSymbols().GetStats()->GetInt64(index);
-        if (val) {
-            return **val;
-        }
+        return GetStaticSymbols().GetStats()->GetInt64(index);
     }
 
     return {};
@@ -103,10 +92,7 @@ std::optional<Guid> Object::GetGuid(StatModifierCache const& attribute) const
 {
     auto index = IndexedProperties[attribute.Index];
     if (attribute.Type == RPGEnumerationType::GUID) {
-        auto val = GetStaticSymbols().GetStats()->GetGuid(index);
-        if (val) {
-            return **val;
-        }
+        return GetStaticSymbols().GetStats()->GetGuid(index);
     }
 
     return {};
@@ -116,10 +102,7 @@ std::optional<TranslatedString> Object::GetTranslatedString(StatModifierCache co
 {
     auto index = IndexedProperties[attribute.Index];
     if (attribute.Type == RPGEnumerationType::TranslatedString) {
-        auto val = GetStaticSymbols().GetStats()->GetTranslatedString(index);
-        if (val) {
-            return **val;
-        }
+        return GetStaticSymbols().GetStats()->GetTranslatedString(index);
     }
 
     return {};
@@ -133,9 +116,9 @@ std::optional<Array<FixedString>> Object::GetFlags(StatModifierCache const& attr
         Array<FixedString> flagSet;
 
         if (flags) {
-            flagSet.reserve(std::popcount((uint64_t)**flags));
+            flagSet.reserve(std::popcount((uint64_t)*flags));
             for (uint32_t i = 1; i < attribute.Enum->Labels.size(); i++) {
-                if (**flags & (1ull << (i - 1))) {
+                if (*flags & (1ull << (i - 1))) {
                     auto label = attribute.Enum->Labels[i];
                     if (label) {
                         flagSet.push_back(label);

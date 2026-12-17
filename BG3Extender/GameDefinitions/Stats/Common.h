@@ -222,7 +222,7 @@ struct Object : public Noncopyable<Object>
     }
 
     std::optional<FixedString> GetFixedString(FixedString const& attributeName) const;
-    FixedString const* GetFixedStringRef(StatModifierCache const& attribute) const;
+    std::optional<FixedString> GetFixedStringValue(StatModifierCache const& attribute) const;
     std::optional<int> GetInt(StatModifierCache const& attribute) const;
     std::optional<float> GetFloat(StatModifierCache const& attribute) const;
     std::optional<int64_t> GetInt64(StatModifierCache const& attribute) const;
