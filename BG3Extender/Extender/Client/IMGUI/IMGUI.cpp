@@ -990,7 +990,12 @@ bool Window::BeginRender(DrawingContext& context)
 void Window::EndRender(DrawingContext& context)
 {
     if (rendering_) {
+        auto const notifyResize = Open && OnResize;
+        auto const previousSize = notifyResize ? LastSize : glm::vec2{};
         EndDrawingWindow();
+        if (notifyResize && (LastSize.x != previousSize.x || LastSize.y != previousSize.y)) {
+            Manager->GetEventQueue().Call(OnResize, lua::ImguiHandle(Handle));
+        }
         ImGui::End();
         context.PopScaling();
         rendering_ = false;
