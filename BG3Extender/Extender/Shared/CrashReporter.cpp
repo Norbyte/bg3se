@@ -1,6 +1,7 @@
 #include <stdafx.h>
 
 #include <DbgHelp.h>
+#include <intrin.h>
 #include <psapi.h>
 #include <Extender/ScriptExtender.h>
 #include <Extender/Client/ExtensionStateClient.h>
@@ -11,6 +12,7 @@
 #include <Osiris/Shared/NodeHooks.h>
 #include <resource.h>
 
+#include <atomic>
 #include <vector>
 #include <mutex>
 #include <string>
@@ -837,8 +839,17 @@ public:
         }
     }
 
+    [[noreturn]] static void EndCrashedProcess()
+    {
+        // ExitProcess can deadlock in DLL detach while a faulting thread holds locks.
+        TerminateProcess(GetCurrentProcess(), 1);
+        // Never unwind the faulting stack while the reporter may still reference it.
+        __fastfail(FAST_FAIL_FATAL_APP_EXIT);
+    }
+
     static DWORD WINAPI CrashReporterThread(LPVOID userData)
     {
+        ReporterThreadId = GetCurrentThreadId();
         auto params = (CrashReporterThreadParams *)userData;
         auto dumpPath = GetMiniDumpPath();
         if (CreateMiniDump(params, dumpPath)) {
@@ -850,32 +861,36 @@ public:
 #if defined(DEBUG_CRASH_REPORTER)
         MessageBoxW(NULL, L"CrashReporterThread done", L"", MB_OK | MB_ICONERROR | MB_APPLMODAL);
 #endif
-        // Not ExitProcess: DLL detach would run shutdown code with locks still held by the
-        // crashed (suspended) thread and could hang the game.
-        TerminateProcess(GetCurrentProcess(), 1);
-        return 0;
+        EndCrashedProcess();
     }
 
     // Set by the first crash before its snapshot is taken, so a second crash on another thread
     // can't overwrite the first one's backtrace and dump while the report is written.
-    static inline std::atomic<bool> Reporting{ false };
+    static inline std::atomic<DWORD> ReportOwner{ 0 };
     static inline std::atomic<DWORD> ReporterThreadId{ 0 };
 
     // Returns true when this thread must not go on with its own report.
     static bool EnterReport()
     {
-        if (!Reporting.exchange(true)) {
-            return false;
-        }
+        auto const tid = GetCurrentThreadId();
+        for (;;) {
+            DWORD owner{ 0 };
+            if (ReportOwner.compare_exchange_strong(owner, tid)) {
+                return false;
+            }
 
-        // The reporter itself faulted (often a corrupted heap): nobody else would end the
-        // process, and the crashed thread is suspended, so end it here instead of hanging.
-        if (GetCurrentThreadId() == ReporterThreadId.load()) {
-            TerminateProcess(GetCurrentProcess(), 1);
-        }
+            if (tid == ReporterThreadId.load()) {
+                EndCrashedProcess();
+            }
 
-        SuspendThread(GetCurrentThread());
-        return true;
+            if (tid == owner) {
+                return true;
+            }
+
+            // The first filter may decline the exception and release the snapshot.
+            // Avoid locks or allocations in the exception handler.
+            Sleep(1);
+        }
     }
 
     static void LaunchCrashReporterThread(_EXCEPTION_POINTERS * exceptionInfo)
@@ -886,19 +901,15 @@ public:
 
         // Run crash reporter in a separate thread to ensure that
         // we succeed if the stack is corrupted
-        DWORD reporterId{ 0 };
-        auto reporter = CreateThread(NULL, 0, &CrashReporterThread, &params, CREATE_SUSPENDED, &reporterId);
-        if (reporter == NULL) {
-            // Suspending this thread with no reporter would hang the game
-            TerminateProcess(GetCurrentProcess(), 1);
+        auto reporter = CreateThread(NULL, 0, &CrashReporterThread, &params, 0, nullptr);
+        if (reporter != NULL) {
+            // Keep the exception record alive. On timeout or wait failure we must also terminate.
+            WaitForSingleObject(reporter, 120000);
+            CloseHandle(reporter);
         }
-        ReporterThreadId = reporterId;
-        ResumeThread(reporter);
-        CloseHandle(reporter);
-#if defined(DEBUG_CRASH_REPORTER)
-        MessageBoxW(NULL, L"OnUnhandledException: Launched crash reporter thread", L"", MB_OK | MB_APPLMODAL);
-#endif
-        SuspendThread(GetCurrentThread());
+
+        // Thread creation failed or the reporter exited without ending the process.
+        EndCrashedProcess();
     }
 
     static bool ShouldReportCrashes()
@@ -919,13 +930,13 @@ public:
 #if defined(DEBUG_CRASH_REPORTER)
             MessageBoxW(NULL, L"OnUnhandledException: Nothing to report - PrevExceptionFilter", L"", MB_OK | MB_APPLMODAL);
 #endif
-            Reporting = false;
+            ReportOwner = 0;
             return PrevExceptionFilter(exceptionInfo);
         } else {
 #if defined(DEBUG_CRASH_REPORTER)
             MessageBoxW(NULL, L"OnUnhandledException: Nothing to report", L"", MB_OK | MB_APPLMODAL);
 #endif
-            Reporting = false;
+            ReportOwner = 0;
             return EXCEPTION_CONTINUE_SEARCH;
         }
     }
@@ -942,7 +953,7 @@ public:
 #if defined(DEBUG_CRASH_REPORTER)
             MessageBoxW(NULL, L"OnTerminate: Nothing to report", L"", MB_OK | MB_APPLMODAL);
 #endif
-            Reporting = false;
+            ReportOwner = 0;
             if (PrevTerminateHandler) {
                 PrevTerminateHandler();
             }
