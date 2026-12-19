@@ -189,14 +189,20 @@ void StyledRenderable::Render(DrawingContext& context)
     PushWindowStyleChanges(context, font);
 
     StyledRender(context);
-    UpdateStatusFlags();
-    FireEvents();
+    if (!CapturesItemStateEarly()) CaptureItemState();
 
     PopWindowStyleChanges(font);
     PopStyleChanges();
 
     DrawTooltip(context);
     HandleDragDrop(context);
+}
+
+
+void StyledRenderable::CaptureItemState()
+{
+    UpdateStatusFlags();
+    FireEvents();
 }
 
 
@@ -1090,6 +1096,10 @@ bool CollapsingHeader::BeginRender(DrawingContext& context)
         }
     }
 
+    if (!ImGui::GetCurrentWindowRead()->SkipItems) {
+        CaptureItemState();
+    }
+
     return Open;
 }
 
@@ -1128,6 +1138,10 @@ lua::ImguiHandle TabBar::AddTabItem(char const* label)
 bool TabItem::BeginRender(DrawingContext& context)
 {
     rendering_ = ImGui::BeginTabItem(Label.c_str(), nullptr, (ImGuiTabItemFlags)Flags);
+    if (!ImGui::GetCurrentWindowRead()->SkipItems && GImGui->CurrentTabBar != nullptr) {
+        CaptureItemState();
+    }
+
     return rendering_;
 }
 
@@ -1153,6 +1167,10 @@ bool Tree::BeginRender(DrawingContext& context)
         } else if (!rendering_ && OnCollapse) {
             Manager->GetEventQueue().Call(OnCollapse, lua::ImguiHandle(Handle));
         }
+    }
+
+    if (!ImGui::GetCurrentWindowRead()->SkipItems) {
+        CaptureItemState();
     }
 
     return rendering_;
