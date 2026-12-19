@@ -112,7 +112,7 @@ public:
 
             auto status = CallWithTraceback(L, (int)args.size(), 0);
             if (status != LUA_OK) {
-                LuaError("Failed to call function '" << func << "': " << lua_tostring(L, -1));
+                LuaError("Failed to call function '" << func << "': " << bg3se::lua::ErrorString(L));
                 // stack: errmsg
                 lua_pop(L, 1); // stack: -
             }
@@ -120,9 +120,9 @@ public:
             auto stackRemaining = lua_gettop(L) - stackSize;
             if (stackRemaining > 0) {
                 if (mod != nullptr) {
-                    LuaError("Call to mod function '" << mod << "'.'" << func << "' failed: " << lua_tostring(L, -1));
+                    LuaError("Call to mod function '" << mod << "'.'" << func << "' failed: " << bg3se::lua::ErrorString(L));
                 } else {
-                    LuaError("Call to mod function '" << func << "' failed: " << lua_tostring(L, -1));
+                    LuaError("Call to mod function '" << func << "' failed: " << bg3se::lua::ErrorString(L));
                 }
                 lua_pop(L, stackRemaining);
             } else {

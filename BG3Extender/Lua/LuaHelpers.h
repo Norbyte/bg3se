@@ -17,6 +17,15 @@ void EnterVMCheck(lua_State* L);
 inline void EnterVMCheck(lua_State* L) {}
 #endif
 
+// lua_tostring() that never returns NULL. A C++ exception caught by Lua (status -1) leaves
+// whatever value was on top of the stack as the error object, e.g. a function or table;
+// streaming a NULL char* into an ostream crashes.
+inline char const* ErrorString(lua_State* L, int idx = -1)
+{
+    auto str = lua_tostring(L, idx);
+    return str ? str : "(error object is not a string)";
+}
+
 END_NS()
 
 #include <Lua/Shared/LuaReference.h>

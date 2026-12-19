@@ -22,8 +22,12 @@ PathfindingSystem::~PathfindingSystem()
 
 void PathfindingSystem::PathRequest::Release(LevelManager& levelManager)
 {
+    // No level (unloaded meanwhile): the game freed the grid and its paths with it
+    auto aiGrid = levelManager.CurrentLevel ? levelManager.CurrentLevel->AiGrid : nullptr;
+    if (!aiGrid) return;
+
     if (path_->InUse) {
-        levelManager.CurrentLevel->AiGrid->FreePath(path_);
+        aiGrid->FreePath(path_);
     } else {
         ERR("Trying to release path %p that is no longer in use?", path_);
     }
@@ -55,6 +59,12 @@ AiPath* PathfindingSystem::CreatePathRequest(LuaDelegate<void(AiPath*)>&& callba
     }
 
     return path;
+}
+
+void PathfindingSystem::Clear()
+{
+    // Called on a level change: the old level's grid owns (and frees) these paths
+    pendingRequests_.clear();
 }
 
 void PathfindingSystem::ReleasePath(AiPath* path)
@@ -132,7 +142,9 @@ Array<EntityHandle> GetEntitiesOnTile(lua_State* L, glm::vec3 pos)
     return entities;
 }
 
-AiGridLuaTile gTestTile;
+// One per context: the client and server threads both call this, and sharing one object
+// (with an Array copied into it) could corrupt the heap.
+AiGridLuaTile gTestTile[2];
 
 AiGridLuaTile* GetTileDebugInfo(lua_State* L, glm::vec3 pos)
 {
@@ -141,7 +153,9 @@ AiGridLuaTile* GetTileDebugInfo(lua_State* L, glm::vec3 pos)
 
     auto worldPos = AiGrid::ToWorldPos(pos);
 
-    AiGridLuaTile& tile = gTestTile;
+    AiGridLuaTile& tile = gTestTile[State::FromLua(L)->GetContextType() == ContextType::Client ? 1 : 0];
+    // No fields left over from the previous call when this tile has no data
+    tile = AiGridLuaTile{};
     AiTilePos tilePos;
     AiGridTile const* tileInfo;
     AiSubgrid* subgrid;
@@ -168,7 +182,7 @@ AiGridLuaTile* GetTileDebugInfo(lua_State* L, glm::vec3 pos)
         }
     }
 
-    return &gTestTile;
+    return &tile;
 }
 
 Array<float> GetHeightsAt(lua_State* L, float x, float z)
@@ -211,6 +225,11 @@ bool FindPath(lua_State* L, AiPath* path)
 
     if (!path->SearchComplete) {
         auto aiGrid = GetAiGrid(L);
+        if (!aiGrid) {
+            ERR("Trying to pathfind with no level loaded");
+            return false;
+        }
+
         auto pathId = aiGrid->GetPathId(path);
         if (!pathId) {
             ERR("Couldn't find PathId mapping for path %p?", path);

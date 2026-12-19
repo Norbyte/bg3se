@@ -390,7 +390,8 @@ void ScriptExtender::ResetLuaState()
     if (extensionState_ && extensionState_->GetLua()) {
         auto ext = extensionState_.get();
 
-        ext->AddPostResetCallback([&ext]() {
+        // By value: the callback may run later (deferred reset), after this frame is gone
+        ext->AddPostResetCallback([ext]() {
             ext->OnModuleResume();
             auto state = GetStaticSymbols().GetClientState();
             if (state && (state == GameState::Paused || state == GameState::Running)) {

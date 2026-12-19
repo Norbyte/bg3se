@@ -111,7 +111,12 @@ int OsiFunction::LuaGet(lua_State * L) const
         return luaL_error(L, "Attempted to read Osiris database in restricted context");
     }
 
-    auto db = function_->Node.Get()->Database.Get();
+    // A user query is listed with the Database type too, but its node has no database
+    auto node = function_->Node.Get();
+    auto db = (node && node->IsDataNode()) ? node->Database.Get() : nullptr;
+    if (!db) {
+        return luaL_error(L, "'%s' is not a readable database", function_->Signature->Name);
+    }
         
 
     auto head = db->Facts.Head;
@@ -150,6 +155,11 @@ int OsiFunction::LuaDelete(lua_State * L) const
     auto state = State::FromLua(L);
     if (state->IsRestricted(RestrictionFlag::Osiris)) {
         return luaL_error(L, "Attempted to delete from Osiris database in restricted context");
+    }
+
+    auto node = function_->Node.Get();
+    if (!node || !node->IsDataNode()) {
+        return luaL_error(L, "'%s' is not a database that can be deleted from", function_->Signature->Name);
     }
 
     OsiInsert(L, true);
@@ -252,6 +262,27 @@ void OsiFunction::OsiCall(lua_State * L) const
     if (numArgs - 1 != funcArgs) {
         luaL_error(L, "Incorrect number of arguments for '%s'; expected %d, got %d",
             function_->Signature->Name, funcArgs, numArgs - 1);
+    }
+
+    // The game copies the text of these calls into a fixed buffer and overwrites memory past
+    // it, ending the game when the box is closed (upstream issue 248; a game bug since DOS2).
+    // Tested in game (4.76): 254 bytes are fine, 255 end the game (a 255 byte buffer with its
+    // terminating zero). Cut longer texts at 254 bytes, on a UTF-8 character boundary.
+    constexpr size_t MaxTextBytes = 254;
+    auto name = function_->Signature->Name;
+    if (name != nullptr && (strncmp(name, "OpenMessageBox", 14) == 0 || strncmp(name, "ShowNotification", 16) == 0)) {
+        for (int idx = 2; idx <= numArgs; idx++) {
+            if (lua_type(L, idx) != LUA_TSTRING) continue;
+            size_t len{ 0 };
+            auto str = lua_tolstring(L, idx, &len);
+            if (len <= MaxTextBytes) continue;
+
+            size_t cut = MaxTextBytes;
+            while (cut > 0 && (static_cast<unsigned char>(str[cut]) & 0xC0) == 0x80) cut--;
+            WARN("%s: text of %d bytes cut to %d (longer texts make the game close)", name, (int)len, (int)cut);
+            lua_pushlstring(L, str, cut);
+            lua_replace(L, idx);
+        }
     }
 
     auto state = ServerState::FromLua(L);
@@ -431,6 +462,10 @@ int OsiFunction::OsiUserQuery(lua_State * L) const
     }
 
     lua_checkstack(L, outParams);
+    if (function_->Node.Id == 0) {
+        return luaL_error(L, "Query '%s' has no node", function_->Signature->Name);
+    }
+
     auto node = (*gExtender->GetServer().Osiris().GetGlobals().Nodes)->Db.Elements[function_->Node.Id - 1];
     bool valid = node->IsValid(&args, adapter_.Id);
     if (valid) {

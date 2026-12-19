@@ -40,8 +40,8 @@ void PostMessageToUserInternal(lua_State* L, UserId userId, StringView channel, 
     std::optional<FunctionRef> requestHandler, std::optional<RequestId> replyId, std::optional<bool> binary)
 {
     if (moduleGuid 
-        && (uint32_t)userId.GetPeerId() == 1
-        && gExtender->GetConfig().LocalMessagePassing) {
+        && gExtender->GetConfig().LocalMessagePassing
+        && gExtender->GetServer().GetNetworkManager().IsLocalPeer(userId.GetPeerId())) {
         bg3se::net::LocalMessage msg;
         if (BuildMessage(L, msg, userId, channel, payload, moduleGuid, requestHandler, replyId, binary.value_or(false))) {
             gExtender->GetClient().GetNetworkManager().PushLocalMessage(std::move(msg));

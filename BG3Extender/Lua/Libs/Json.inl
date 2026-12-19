@@ -514,7 +514,9 @@ void TryStringifyLightCppObject(lua_State* L, int index, unsigned depth, Stringi
         return;
     }
 
-    if (ctx.IterateUserdata) {
+    // Entities are iterable, but a dump of something that references them should show the
+    // handle instead of expanding every component of every entity it can reach.
+    if (ctx.IterateUserdata && meta.MetatableTag != MetatableTag::Entity) {
         if (ctx.LimitDepth != -1 && depth > (uint32_t)ctx.LimitDepth) {
             writer.String("*DEPTH LIMIT EXCEEDED*");
             return;
@@ -651,14 +653,25 @@ UserReturn LuaStringify(lua_State * L)
         }
     }
 
-    DisablePropertyWarnings();
-    try {
-        push(L, Stringify(L, ctx, 1));
-    } catch (std::runtime_error& e) {
-        return luaL_error(L, "%s", e.what());
-    }
-    EnablePropertyWarnings();
+    // Re-enabled on every way out: a failed stringify (C++ or Lua error) used to leave
+    // property warnings off for the rest of the session, on client and server.
+    struct PropertyWarningsOff
+    {
+        PropertyWarningsOff() { DisablePropertyWarnings(); }
+        ~PropertyWarningsOff() { EnablePropertyWarnings(); }
+    };
 
+    STDString str;
+    {
+        PropertyWarningsOff warningsOff;
+        try {
+            str = Stringify(L, ctx, 1);
+        } catch (std::runtime_error& e) {
+            return luaL_error(L, "%s", e.what());
+        }
+    }
+
+    push(L, str);
     return 1;
 }
 
