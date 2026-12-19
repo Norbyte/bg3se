@@ -1,6 +1,7 @@
 #include <stdafx.h>
 
 #include <DbgHelp.h>
+#include <intrin.h>
 #include <psapi.h>
 #include <Extender/ScriptExtender.h>
 #include <Extender/Client/ExtensionStateClient.h>
@@ -11,7 +12,9 @@
 #include <Osiris/Shared/NodeHooks.h>
 #include <resource.h>
 
+#include <atomic>
 #include <vector>
+#include <mutex>
 #include <string>
 #include <iostream>
 #include <fstream>
@@ -471,11 +474,15 @@ public:
     static std::string LuaDisplayBacktrace;
     static std::string ModuleList;
     static std::string ErrorLog;
+    // The client and server threads log warnings and errors at the same time;
+    // concurrent appends to one std::string could corrupt the heap
+    static std::mutex ErrorLogLock;
 
     static void OnLogMessage(DebugMessageType type, char const* msg)
     {
         if (!Initialized) return;
         if (type != DebugMessageType::Warning && type != DebugMessageType::Error) return;
+        std::lock_guard lock(ErrorLogLock);
         if (ErrorLog.size() > 0x10000) return;
 
         ErrorLog += msg;
@@ -779,8 +786,12 @@ public:
             writer.AddSection(CrashDataWriter::TagLoadedModules, ModuleList);
         }
 
-        if (!ErrorLog.empty()) {
-            writer.AddSection(CrashDataWriter::TagErrorLog, ErrorLog);
+        {
+            // try_lock: the crashing thread may be the one holding it
+            std::unique_lock lock(ErrorLogLock, std::try_to_lock);
+            if (lock.owns_lock() && !ErrorLog.empty()) {
+                writer.AddSection(CrashDataWriter::TagErrorLog, ErrorLog);
+            }
         }
 
         auto clientState = GetStaticSymbols().GetClientState();
@@ -815,8 +826,17 @@ public:
         }
     }
 
+    [[noreturn]] static void EndCrashedProcess()
+    {
+        // ExitProcess can deadlock in DLL detach while a faulting thread holds locks.
+        TerminateProcess(GetCurrentProcess(), 1);
+        // Never unwind the faulting stack while the reporter may still reference it.
+        __fastfail(FAST_FAIL_FATAL_APP_EXIT);
+    }
+
     static DWORD WINAPI CrashReporterThread(LPVOID userData)
     {
+        ReporterThreadId = GetCurrentThreadId();
         auto params = (CrashReporterThreadParams *)userData;
         auto dumpPath = GetMiniDumpPath();
         if (CreateMiniDump(params, dumpPath)) {
@@ -828,8 +848,36 @@ public:
 #if defined(DEBUG_CRASH_REPORTER)
         MessageBoxW(NULL, L"CrashReporterThread done", L"", MB_OK | MB_ICONERROR | MB_APPLMODAL);
 #endif
-        ExitProcess(1);
-        return 0;
+        EndCrashedProcess();
+    }
+
+    // Set by the first crash before its snapshot is taken, so a second crash on another thread
+    // can't overwrite the first one's backtrace and dump while the report is written.
+    static inline std::atomic<DWORD> ReportOwner{ 0 };
+    static inline std::atomic<DWORD> ReporterThreadId{ 0 };
+
+    // Returns true when this thread must not go on with its own report.
+    static bool EnterReport()
+    {
+        auto const tid = GetCurrentThreadId();
+        for (;;) {
+            DWORD owner{ 0 };
+            if (ReportOwner.compare_exchange_strong(owner, tid)) {
+                return false;
+            }
+
+            if (tid == ReporterThreadId.load()) {
+                EndCrashedProcess();
+            }
+
+            if (tid == owner) {
+                return true;
+            }
+
+            // The first filter may decline the exception and release the snapshot.
+            // Avoid locks or allocations in the exception handler.
+            Sleep(1);
+        }
     }
 
     static void LaunchCrashReporterThread(_EXCEPTION_POINTERS * exceptionInfo)
@@ -840,11 +888,15 @@ public:
 
         // Run crash reporter in a separate thread to ensure that
         // we succeed if the stack is corrupted
-        CreateThread(NULL, 0, &CrashReporterThread, &params, 0, NULL);
-#if defined(DEBUG_CRASH_REPORTER)
-        MessageBoxW(NULL, L"OnUnhandledException: Launched crash reporter thread", L"", MB_OK | MB_APPLMODAL);
-#endif
-        SuspendThread(GetCurrentThread());
+        auto reporter = CreateThread(NULL, 0, &CrashReporterThread, &params, 0, nullptr);
+        if (reporter != NULL) {
+            // Keep the exception record alive. On timeout or wait failure we must also terminate.
+            WaitForSingleObject(reporter, 120000);
+            CloseHandle(reporter);
+        }
+
+        // Thread creation failed or the reporter exited without ending the process.
+        EndCrashedProcess();
     }
 
     static bool ShouldReportCrashes()
@@ -854,6 +906,10 @@ public:
 
     static LONG OnUnhandledException(_EXCEPTION_POINTERS * exceptionInfo)
     {
+        if (EnterReport()) {
+            return EXCEPTION_CONTINUE_SEARCH;
+        }
+
         if (ShouldReportCrashes() && IsExtensionRelatedCrash(exceptionInfo)) {
             LaunchCrashReporterThread(exceptionInfo);
             return EXCEPTION_EXECUTE_HANDLER;
@@ -861,23 +917,30 @@ public:
 #if defined(DEBUG_CRASH_REPORTER)
             MessageBoxW(NULL, L"OnUnhandledException: Nothing to report - PrevExceptionFilter", L"", MB_OK | MB_APPLMODAL);
 #endif
+            ReportOwner = 0;
             return PrevExceptionFilter(exceptionInfo);
         } else {
 #if defined(DEBUG_CRASH_REPORTER)
             MessageBoxW(NULL, L"OnUnhandledException: Nothing to report", L"", MB_OK | MB_APPLMODAL);
 #endif
+            ReportOwner = 0;
             return EXCEPTION_CONTINUE_SEARCH;
         }
     }
 
     static void OnTerminate()
     {
+        if (EnterReport()) {
+            return;
+        }
+
         if (IsExtensionRelatedCrash(nullptr)) {
             LaunchCrashReporterThread(nullptr);
         } else {
 #if defined(DEBUG_CRASH_REPORTER)
             MessageBoxW(NULL, L"OnTerminate: Nothing to report", L"", MB_OK | MB_APPLMODAL);
 #endif
+            ReportOwner = 0;
             if (PrevTerminateHandler) {
                 PrevTerminateHandler();
             }
@@ -894,6 +957,7 @@ std::string CrashReporter::LuaFullBacktrace;
 std::string CrashReporter::LuaDisplayBacktrace;
 std::string CrashReporter::ModuleList;
 std::string CrashReporter::ErrorLog;
+std::mutex CrashReporter::ErrorLogLock;
 
 void InitCrashReporting()
 {
