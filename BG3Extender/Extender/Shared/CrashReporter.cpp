@@ -531,32 +531,19 @@ public:
     }
     
     static BOOL WINAPI MinidumpFilter(PVOID CallbackParam, PMINIDUMP_CALLBACK_INPUT CallbackInput,
-        PMINIDUMP_CALLBACK_OUTPUT CallbackOutput)
+        PMINIDUMP_CALLBACK_OUTPUT)
     {
         switch (CallbackInput->CallbackType) {
         case IncludeModuleCallback:
+        case ModuleCallback:
         case ThreadCallback:
         case ThreadExCallback:
             return TRUE;
 
         case IncludeThreadCallback:
-            // We don't want to include information about the minidump writing 
-            // thread, as that's not of interest to the caller
-            if (CallbackInput->IncludeThread.ThreadId == GetCurrentThreadId()) {
-                return FALSE;
-            } else {
-                return TRUE;
-            }
+            // Exclude the dump writer without dropping modules needed for diagnostics.
+            return CallbackInput->IncludeThread.ThreadId != GetCurrentThreadId();
 
-        case ModuleCallback:
-            if (!(CallbackOutput->ModuleWriteFlags & ModuleReferencedByMemory)) {
-                CallbackOutput->ModuleWriteFlags &= ~ModuleWriteModule;
-            }
-
-            return TRUE;
-
-        case MemoryCallback:
-        case CancelCallback:
         default:
             return FALSE;
         }
@@ -587,7 +574,7 @@ public:
         auto flags = (MINIDUMP_TYPE)(MiniDumpWithIndirectlyReferencedMemory
             | MiniDumpScanMemory);
         bool written = MiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(),
-            dumpFile, flags, pExcInfo, NULL, NULL);
+            dumpFile, flags, pExcInfo, NULL, &callback);
         CloseHandle(dumpFile);
         return written;
     }
