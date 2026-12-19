@@ -1100,7 +1100,7 @@ void CollapsingHeader::SetOpen(bool open, std::optional<GuiCond> cond)
 {
     open_ = SetOpenRequest{
         .Open = open,
-        .Cond = cond ? (ImGuiCond)*cond : ImGuiCond_Once
+        .Cond = cond ? (ImGuiCond)*cond : ImGuiCond_Always
     };
 }
 
@@ -1170,7 +1170,7 @@ void Tree::SetOpen(bool open, std::optional<GuiCond> cond)
 {
     open_ = SetOpenRequest{
         .Open = open,
-        .Cond = cond ? (ImGuiCond)*cond : ImGuiCond_Once
+        .Cond = cond ? (ImGuiCond)*cond : ImGuiCond_Always
     };
 }
 
