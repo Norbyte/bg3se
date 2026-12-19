@@ -114,7 +114,11 @@ public:
             .poolSizeCount = 1,
             .pPoolSizes = &poolSize
         };
-        VK_CHECK(vkCreateDescriptorPool(device_, &createInfo, nullptr, &descriptorPool_));
+        // The pool lives as long as the device: a swapchain rebuild (resize, fullscreen toggle)
+        // calls this again, and creating a new pool each time leaked the old one (#597).
+        if (descriptorPool_ == VK_NULL_HANDLE) {
+            VK_CHECK(vkCreateDescriptorPool(device_, &createInfo, nullptr, &descriptorPool_));
+        }
 
         IMGUI_DEBUG("VK initialization: desc pool %p", descriptorPool_);
 
@@ -165,6 +169,22 @@ public:
         ImGui_ImplVulkan_Shutdown();
         drawViewport_ = -1;
         initialized_ = false;
+
+        // Texture sets were allocated with the backend's descriptor set layout and sampler, which
+        // the shutdown just destroyed (#597). Images keep their texture id, so the sets can't be
+        // freed now: a frame built before the rebuild may still use them. Retire them and move to
+        // a new generation, so images bind again; RetireOldSets frees them once a whole frame of
+        // the new generation was drawn and the GPU is done with the older ones.
+        for (auto const& it : textureDescriptors_) {
+            retiredSets_.push_back(RetiredSet{ it.Value(), textureGeneration_.load(), RetiredSetPresents });
+        }
+        textureDescriptors_.clear();
+        textureGeneration_++;
+    }
+
+    uint32_t TextureGeneration() override
+    {
+        return textureGeneration_.load();
     }
 
     void NewFrame() override
@@ -180,6 +200,7 @@ public:
 
         curViewport_ = (curViewport_ + 1) % viewports_.size();
         GImGui->Viewports[0] = &viewports_[curViewport_].Viewport;
+        frameGeneration_ = textureGeneration_.load();
 
         ImGui_ImplVulkan_NewFrame();
         IMGUI_FRAME_DEBUG("VK: NewFrame");
@@ -215,6 +236,7 @@ public:
 
         mirroredTextures_.Sync(vp.DrawDataP);
         drawViewport_ = curViewport_;
+        drawGeneration_ = frameGeneration_;
         IMGUI_FRAME_DEBUG("VK: FinishFrame");
     }
 
@@ -255,24 +277,32 @@ public:
 
     void UnregisterTexture(TextureOpaqueHandle opaqueHandle) override
     {
-        if (!initialized_) return;
-
         // The descriptor pool is shared with font texture uploads on the render thread
         std::lock_guard _(globalResourceLock_);
+        // Not only while initialized_: a swapchain rebuild may have the UI down right now, but
+        // the pool (and the set pointing at this soon destroyed view) survives the rebuild.
+        if (descriptorPool_ == VK_NULL_HANDLE) return;
+
         auto imageView = static_cast<VkImageView>(opaqueHandle);
         auto desc = textureDescriptors_.get_or_default(imageView, 0);
         if (desc) {
-            ImGui_ImplVulkan_RemoveTexture(desc);
+            // Freed directly into our own pool: the ImGui backend may be shut down right now
+            vkFreeDescriptorSets(device_, descriptorPool_, 1, &desc);
             textureDescriptors_.remove(imageView);
         }
 
-        textures_--;
+        // The count restarts at 0 with a new device; textures of the old one must not wrap it
+        if (textures_ > 0) textures_--;
     }
 
     std::optional<ImTextureID> BindTexture(TextureOpaqueHandle opaqueHandle) override
     {
         // The descriptor pool is shared with font texture uploads on the render thread
         std::lock_guard _(globalResourceLock_);
+        // Not ready (swapchain being rebuilt, ImGui backend shut down): no texture this frame;
+        // the caller binds again later
+        if (!initialized_) return ImTextureID{};
+
         auto imageView = static_cast<VkImageView>(opaqueHandle);
         auto desc = textureDescriptors_.get_or_default(imageView, 0);
         if (!desc) {
@@ -434,16 +464,20 @@ private:
         DestroyUI();
         releaseSwapChain(swapchain_);
 
-        physicalDevice_ = VK_NULL_HANDLE;
-        device_ = VK_NULL_HANDLE;
-        queueFamily_ = 0;
-        renderQueue_ = VK_NULL_HANDLE;
-
+        // Destroyed while device_ still names the device (it was nulled first before)
         if (descriptorPool_ != VK_NULL_HANDLE) {
             vkDestroyDescriptorPool(device_, descriptorPool_, nullptr);
             descriptorPool_ = VK_NULL_HANDLE;
             textureDescriptors_.clear();
+            retiredSets_.clear();
+            // Their sets went with the pool; later unregister calls no longer count them down
+            textures_ = 0;
         }
+
+        physicalDevice_ = VK_NULL_HANDLE;
+        device_ = VK_NULL_HANDLE;
+        queueFamily_ = 0;
+        renderQueue_ = VK_NULL_HANDLE;
     }
 
     void vkCreatePipelineCacheHooked(
@@ -761,6 +795,22 @@ private:
         pPresentInfo->waitSemaphoreCount = 1;
     }
 
+    // Called with globalResourceLock_ held, after each present that drew the UI
+    void RetireOldSets()
+    {
+        if (retiredSets_.empty() || descriptorPool_ == VK_NULL_HANDLE) return;
+
+        for (auto it = retiredSets_.begin(); it != retiredSets_.end();) {
+            // Count presents only once the drawn frame was built entirely after the rebuild
+            if (drawGeneration_ > it->Generation && --it->PresentsLeft <= 0) {
+                vkFreeDescriptorSets(device_, descriptorPool_, 1, &it->Set);
+                it = retiredSets_.erase(it);
+            } else {
+                ++it;
+            }
+        }
+    }
+
     void vkQueuePresentKHRHooked(
         VkQueue queue,
         const VkPresentInfoKHR* pPresentInfo)
@@ -798,6 +848,7 @@ private:
 
         if (initialized_ && drawViewport_ != -1) {
             presentPreHook(const_cast<VkPresentInfoKHR*>(pPresentInfo));
+            RetireOldSets();
         } else {
             IMGUI_FRAME_DEBUG("vkQueuePresentKHR: Cannot append command buffer - initialized %d, drawViewport %d",
                 initialized_ ? 1 : 0, drawViewport_);
@@ -827,6 +878,21 @@ private:
     std::mutex globalResourceLock_;
 
     HashMap<VkImageView, VkDescriptorSet> textureDescriptors_;
+
+    struct RetiredSet
+    {
+        VkDescriptorSet Set;
+        uint32_t Generation;
+        int PresentsLeft;
+    };
+
+    // Presents (of frames of a newer generation) to wait before freeing a retired set:
+    // more than the frames the game keeps in flight
+    static constexpr int RetiredSetPresents = 4;
+    std::vector<RetiredSet> retiredSets_;
+    std::atomic<uint32_t> textureGeneration_{ 0 };
+    uint32_t frameGeneration_{ 0 };
+    uint32_t drawGeneration_{ 0 };
 
     VkCreateInstanceHookType CreateInstanceHook_;
     VkCreateDeviceHookType CreateDeviceHook_;
