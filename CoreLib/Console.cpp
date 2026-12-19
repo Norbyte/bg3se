@@ -166,7 +166,6 @@ void Console::OpenLogFile(std::wstring const& path)
             logToFile_ = false;
         }
 
-        logFile_.rdbuf()->pubsetbuf(0, 0);
         logFile_.open(path.c_str(), std::ios::binary | std::ios::out | std::ios::app);
         opened = logFile_.good();
         logToFile_ = opened;
