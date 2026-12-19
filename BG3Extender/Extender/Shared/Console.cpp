@@ -212,25 +212,29 @@ void DebugConsole::InputLoop()
         UpdateConsoleSize();
 
         inputEnabled_ = true;
-        if (serverContext_) {
-            std::cout << "S";
-        } else {
-            std::cout << "C";
-        }
+        {
+            std::lock_guard lock(printMutex_);
+            if (serverContext_) {
+                std::cout << "S";
+            } else {
+                std::cout << "C";
+            }
 
-        if (multiLineMode_) {
-            std::cout << " -->> ";
-        } else {
-            std::cout << " >> ";
-        }
+            if (multiLineMode_) {
+                std::cout << " -->> ";
+            } else {
+                std::cout << " >> ";
+            }
 
-        std::cout.flush();
+            std::cout.flush();
+        }
         std::getline(std::cin, line);
 
         if (std::cin.fail() || std::cin.eof()) {
             std::cin.clear();
             multiLineMode_ = false;
             multiLineCommand_.clear();
+            std::lock_guard lock(printMutex_);
             std::cout << std::endl;
         }
 

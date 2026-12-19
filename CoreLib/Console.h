@@ -3,6 +3,8 @@
 #include <CoreLib/Base/Base.h>
 #include <functional>
 #include <fstream>
+#include <atomic>
+#include <mutex>
 
 BEGIN_SE()
 
@@ -32,12 +34,13 @@ public:
 
 protected:
     bool created_{ false };
-    bool silence_{ false };
-    bool inputEnabled_{ false };
-    bool enabled_{ false };
+    std::atomic<bool> silence_{ false };
+    std::atomic<bool> inputEnabled_{ false };
+    std::atomic<bool> enabled_{ false };
     bool logToFile_{ false };
     LogCallbackProc* logCallback_{ nullptr };
     std::ofstream logFile_;
+    std::mutex printMutex_;
 };
 
 END_SE()
