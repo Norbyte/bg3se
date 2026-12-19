@@ -28,7 +28,7 @@ void Object::TryPushValue(lua_State* L, StatModifierCache const& attribute) cons
     case RPGEnumerationType::FixedString:
     case RPGEnumerationType::Enumeration:
     {
-        auto value = GetFixedStringRef(attribute);
+        auto value = GetFixedStringValue(attribute);
         if (value) {
             push(L, *value);
         } else {

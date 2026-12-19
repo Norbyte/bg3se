@@ -347,13 +347,13 @@ void RPGStats::SyncWithPrototypeManager(Object* object)
     }
 }
 
-std::optional<FixedString*> RPGStats::GetFixedString(int stringId)
+// Copy pooled values under the same lock as insertion. An append on the other
+// Lua thread can reallocate the array before the caller uses a pointer into it.
+std::optional<FixedString> RPGStats::GetFixedString(int stringId)
 {
-    if (stringId > 0) {
-        return &FixedStrings[stringId];
-    } else {
-        return {};
-    }
+    std::lock_guard _(gStatStructureCache.GetValuePool().Lock);
+    if (stringId <= 0 || static_cast<uint32_t>(stringId) >= FixedStrings.size()) return {};
+    return FixedStrings[stringId];
 }
 
 int RPGStats::CreatePooledFixedString(FixedString const& value)
@@ -370,13 +370,11 @@ int RPGStats::CreatePooledFixedString(FixedString const& value)
     return id;
 }
 
-std::optional<int64_t*> RPGStats::GetInt64(int attributeId)
+std::optional<int64_t> RPGStats::GetInt64(int attributeId)
 {
-    if (attributeId > 0) {
-        return Int64s[attributeId];
-    } else {
-        return {};
-    }
+    std::lock_guard _(gStatStructureCache.GetValuePool().Lock);
+    if (attributeId <= 0 || static_cast<uint32_t>(attributeId) >= Int64s.size() || !Int64s[attributeId]) return {};
+    return *Int64s[attributeId];
 }
 
 int RPGStats::CreatePooledInt64(int64_t value)
@@ -395,13 +393,11 @@ int RPGStats::CreatePooledInt64(int64_t value)
     return id;
 }
 
-std::optional<float*> RPGStats::GetFloat(int attributeId)
+std::optional<float> RPGStats::GetFloat(int attributeId)
 {
-    if (attributeId > 0) {
-        return &Floats[attributeId];
-    } else {
-        return {};
-    }
+    std::lock_guard _(gStatStructureCache.GetValuePool().Lock);
+    if (attributeId <= 0 || static_cast<uint32_t>(attributeId) >= Floats.size()) return {};
+    return Floats[attributeId];
 }
 
 int RPGStats::CreatePooledFloat(float value)
@@ -419,13 +415,11 @@ int RPGStats::CreatePooledFloat(float value)
     return id;
 }
 
-std::optional<Guid*> RPGStats::GetGuid(int attributeId)
+std::optional<Guid> RPGStats::GetGuid(int attributeId)
 {
-    if (attributeId > 0) {
-        return &GUIDs[attributeId];
-    } else {
-        return {};
-    }
+    std::lock_guard _(gStatStructureCache.GetValuePool().Lock);
+    if (attributeId <= 0 || static_cast<uint32_t>(attributeId) >= GUIDs.size()) return {};
+    return GUIDs[attributeId];
 }
 
 int RPGStats::CreatePooledGuid(Guid value)
@@ -442,13 +436,11 @@ int RPGStats::CreatePooledGuid(Guid value)
     return id;
 }
 
-std::optional<TranslatedString*> RPGStats::GetTranslatedString(int attributeId)
+std::optional<TranslatedString> RPGStats::GetTranslatedString(int attributeId)
 {
-    if (attributeId > 0) {
-        return &TranslatedStrings[attributeId];
-    } else {
-        return {};
-    }
+    std::lock_guard _(gStatStructureCache.GetValuePool().Lock);
+    if (attributeId <= 0 || static_cast<uint32_t>(attributeId) >= TranslatedStrings.size()) return {};
+    return TranslatedStrings[attributeId];
 }
 
 int RPGStats::CreatePooledTranslatedString(TranslatedString const& value)
