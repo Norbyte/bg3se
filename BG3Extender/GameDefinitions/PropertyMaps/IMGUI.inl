@@ -131,6 +131,7 @@ P(Open)
 P(Closeable)
 P(Scaling)
 P(OnClose)
+P(OnResize)
 P_RO(MainMenu)
 END_CLS()
 

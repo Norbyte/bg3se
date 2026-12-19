@@ -19367,6 +19367,7 @@ Osi = {}
 --- @field Closeable boolean
 --- @field MainMenu ImguiHandle
 --- @field OnClose RegistryEntry
+--- @field OnResize RegistryEntry
 --- @field Open boolean
 --- @field Scaling GuiMeasureScaling
 --- @field AddMainMenu fun(self:ExtuiWindow):ExtuiMenu
