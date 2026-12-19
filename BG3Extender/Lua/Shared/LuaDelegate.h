@@ -165,7 +165,17 @@ public:
         if (!delegate) return;
 
         auto call = GameAlloc<DeferredLuaDelegateCallImpl<TRet, TArgs...>>(delegate, std::forward<TArgs>(args)...);
-        queue_.push_back(call);
+        queue_.push_back(QueuedCall{ call });
+    }
+
+    // Queues a call that can be removed by passing the same tag to Cancel()
+    template <class TRet, class... TArgs>
+    void CallTagged(uint64_t tag, LuaDelegate<TRet(TArgs...)> const& delegate, TArgs... args)
+    {
+        if (!delegate) return;
+
+        auto call = GameAlloc<DeferredLuaDelegateCallImpl<TRet, TArgs...>>(delegate, std::forward<TArgs>(args)...);
+        queue_.push_back(QueuedCall{ call, tag });
     }
     
     template <class TRet, class... TArgs>
@@ -174,14 +184,28 @@ public:
         if (!delegate) return;
 
         auto call = GameAlloc<DeferredLuaDelegateCallImpl<TRet, TArgs...>>(std::move(delegate), std::forward<TArgs>(args)...);
-        queue_.push_back(call);
+        queue_.push_back(QueuedCall{ call });
     }
 
     void Flush();
+    // Removes calls that were not made yet; returns whether there were any
+    bool Cancel(uint64_t tag);
 
 private:
+    static constexpr uint64_t NoTag = 0xffffffffffffffffull;
+
+    struct QueuedCall
+    {
+        GenericDeferredLuaDelegateCall* Call{ nullptr };
+        uint64_t Tag{ NoTag };
+    };
+
     State& state_;
-    Array<GenericDeferredLuaDelegateCall*> queue_;
+    Array<QueuedCall> queue_;
+    // Calls being made by Flush()
+    Array<QueuedCall>* flushing_{ nullptr };
+
+    static bool Cancel(Array<QueuedCall>& calls, uint64_t tag);
 #if USE_OPTICK
     ::Optick::EventDescription* description_;
 #endif
