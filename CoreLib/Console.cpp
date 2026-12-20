@@ -47,7 +47,6 @@ void Console::LocalPrint(DebugMessageType type, char const* msg)
         OutputDebugStringA(msg);
         OutputDebugStringA("\r\n");
         std::cout << msg << std::endl;
-        std::cout.flush();
         SetColor(DebugMessageType::Debug);
     }
 
