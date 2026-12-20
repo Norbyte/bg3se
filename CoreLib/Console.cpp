@@ -42,6 +42,7 @@ void Console::SetColor(DebugMessageType type)
 
 void Console::LocalPrint(DebugMessageType type, char const* msg)
 {
+    std::lock_guard lock(printMutex_);
     if (enabled_ && (!inputEnabled_ || !silence_)) {
         SetColor(type);
         OutputDebugStringA(msg);
@@ -68,6 +69,7 @@ void Console::Print(DebugMessageType type, char const* msg)
 
 void Console::Clear()
 {
+    std::lock_guard lock(printMutex_);
     // Clear screen, move cursor to top-left and clear scrollback
     std::cout << "\x1b[2J" "\x1b[H" "\x1b[3J";
 }
@@ -156,21 +158,27 @@ void Console::Destroy()
 
 void Console::OpenLogFile(std::wstring const& path)
 {
-    if (logToFile_) {
-        CloseLogFile();
+    bool opened;
+    {
+        std::lock_guard lock(printMutex_);
+        if (logToFile_) {
+            logFile_.close();
+            logToFile_ = false;
+        }
+
+        logFile_.open(path.c_str(), std::ios::binary | std::ios::out | std::ios::app);
+        opened = logFile_.good();
+        logToFile_ = opened;
     }
 
-    logFile_.rdbuf()->pubsetbuf(0, 0);
-    logFile_.open(path.c_str(), std::ios::binary | std::ios::out | std::ios::app);
-    if (!logFile_.good()) {
+    if (!opened) {
         ERR("Failed to open log file '%s'", ToStdUTF8(path).c_str());
-    } else {
-        logToFile_ = true;
     }
 }
 
 void Console::CloseLogFile()
 {
+    std::lock_guard lock(printMutex_);
     if (!logToFile_) return;
 
     logFile_.close();
