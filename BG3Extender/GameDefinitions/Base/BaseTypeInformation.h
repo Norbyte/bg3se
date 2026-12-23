@@ -282,7 +282,7 @@ inline StaticTypeInformation::InitializerProc* MakeDeferredTypeInitializer(Overl
     return &MakeDeferredArrayType<T>;
 }
 
-template <class T, int Size>
+template <class T, size_t Size>
 inline StaticTypeInformation::InitializerProc* MakeDeferredTypeInitializer(Overload<std::array<T, Size>>)
 {
     return &MakeDeferredArrayType<T>;
@@ -367,7 +367,7 @@ inline StaticTypeInformation& GetStaticTypeInfoInternal(Overload<T>) requires Is
 }
 
 template <class T>
-StaticTypeInformation& GetStaticTypeInfoInternal(Overload<T>) requires !IsStruct<T> && !IsEnum<T> && !IsBitfield<T> && !IsEvent<T>
+StaticTypeInformation& GetStaticTypeInfoInternal(Overload<T>) requires (!IsStruct<T>) && (!IsEnum<T>) && (!IsBitfield<T>) && (!IsEvent<T>)
 {
     static StaticTypeInformation info{ nullptr, MakeDeferredTypeInitializer(Overload<T>{}) };
     return info;
