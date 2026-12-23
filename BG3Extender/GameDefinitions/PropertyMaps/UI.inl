@@ -131,6 +131,8 @@ BEGIN_CLS(Noesis::UIElement)
 INHERIT(Noesis::Visual)
 P_FUN(Subscribe, Noesis::UIElementHelpers::Subscribe)
 P_FUN(Unsubscribe, Noesis::UIElementHelpers::Unsubscribe)
+P_FUN(Press, Noesis::UIElementHelpers::Press)
+P_FUN(GetCommandParameter, Noesis::UIElementHelpers::GetCommandParameter)
 END_CLS()
 
 

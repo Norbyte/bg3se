@@ -18,6 +18,7 @@
 #include <NsGui/ObservableCollection.h>
 #include <NsGui/UIElementCollection.h>
 #include <NsGui/ContentControl.h>
+#include <NsGui/Expression.h>
 #include <NsGui/VisualTreeHelper.h>
 #include <NsGui/UserControl.h>
 #include <NsGui/Uri.h>
@@ -288,6 +289,8 @@ struct UIElementHelpers
 {
     static uint64_t Subscribe(lua_State* L, UIElement* o, bg3se::FixedString const& evt, lua::FunctionRef func);
     static bool Unsubscribe(lua_State* L, UIElement* o, uint64_t index);
+    static bool Press(lua_State* L, UIElement* o);
+    static UserReturn GetCommandParameter(lua_State* L, UIElement const* o);
 };
 
 struct FrameworkElementHelpers
