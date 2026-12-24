@@ -32,6 +32,8 @@
 #include <Lua/Libs/ClientInput.inl>
 #include <Lua/Libs/ClientUI/Module.inl>
 #include <Lua/Libs/ClientIMGUI.inl>
+// Must be the last include (see comment in file)
+#include <Lua/Shared/LuaCppObjectVal.inl>
 
 BEGIN_NS(ecl::lua)
 

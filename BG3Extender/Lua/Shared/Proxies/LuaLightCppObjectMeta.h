@@ -19,7 +19,7 @@ public:
     static int CallProxy(lua_State* L)
     {
         if constexpr (std::is_base_of_v<Callable, TSubclass>) {
-            auto self = lua_get_lightcppobject(L, 1, TSubclass::MetaTag);
+            auto self = lua_get_self_lightcppobject(L, TSubclass::MetaTag);
             return TSubclass::Call(L, self);
         } else {
             return luaL_error(L, "Not callable!");
@@ -30,12 +30,12 @@ public:
     {
         if constexpr (std::is_base_of_v<OpaqueIndexable, TSubclass>) {
             StackCheck _(L, 1);
-            auto self = lua_get_opaque_lightcppobject(L, 1, TSubclass::MetaTag);
+            auto self = lua_get_opaque_self_lightcppobject(L, TSubclass::MetaTag);
             return TSubclass::Index(L, self);
 
         } else if constexpr (std::is_base_of_v<Indexable, TSubclass>) {
             StackCheck _(L, 1);
-            auto self = lua_get_lightcppobject(L, 1, TSubclass::MetaTag);
+            auto self = lua_get_self_lightcppobject(L, TSubclass::MetaTag);
             return TSubclass::Index(L, self);
 
         } else {
@@ -47,12 +47,12 @@ public:
     {
         if constexpr (std::is_base_of_v<OpaqueNewIndexable, TSubclass>) {
             StackCheck _(L, 0);
-            auto self = lua_get_opaque_lightcppobject(L, 1, TSubclass::MetaTag);
+            auto self = lua_get_opaque_self_lightcppobject(L, TSubclass::MetaTag);
             return TSubclass::NewIndex(L, self);
 
         } else if constexpr (std::is_base_of_v<NewIndexable, TSubclass>) {
             StackCheck _(L, 0);
-            auto self = lua_get_lightcppobject(L, 1, TSubclass::MetaTag);
+            auto self = lua_get_self_lightcppobject(L, TSubclass::MetaTag);
             return TSubclass::NewIndex(L, self);
         } else {
             return luaL_error(L, "Not newindexable!");
@@ -63,7 +63,7 @@ public:
     {
         if constexpr (std::is_base_of_v<Lengthable, TSubclass>) {
             StackCheck _(L, 1);
-            auto self = lua_get_lightcppobject(L, 1, TSubclass::MetaTag);
+            auto self = lua_get_self_lightcppobject(L, TSubclass::MetaTag);
             return TSubclass::Length(L, self);
         } else {
             return luaL_error(L, "Not lengthable!");
@@ -73,10 +73,10 @@ public:
     static int PairsProxy(lua_State* L)
     {
         if constexpr (std::is_base_of_v<OpaqueIterable, TSubclass>) {
-            auto self = lua_get_opaque_lightcppobject(L, 1, TSubclass::MetaTag);
+            auto self = lua_get_opaque_self_lightcppobject(L, TSubclass::MetaTag);
             return TSubclass::OpaquePairs(L, self);
         } else if constexpr (std::is_base_of_v<Iterable, TSubclass>) {
-            auto self = lua_get_lightcppobject(L, 1, TSubclass::MetaTag);
+            auto self = lua_get_self_lightcppobject(L, TSubclass::MetaTag);
             return TSubclass::Pairs(L, self);
         } else {
             return luaL_error(L, "Not iterable!");
@@ -97,7 +97,7 @@ public:
     static int GCProxy(lua_State* L)
     {
         if constexpr (std::is_base_of_v<GarbageCollected, TSubclass>) {
-            auto self = lua_get_lightcppobject(L, 1, TSubclass::MetaTag);
+            auto self = lua_get_self_lightcppobject(L, TSubclass::MetaTag);
             return TSubclass::GC(L, self);
         } else {
             return luaL_error(L, "Not garbage collected!");
@@ -108,7 +108,7 @@ public:
     {
         if constexpr (std::is_base_of_v<EqualityComparable, TSubclass>) {
             StackCheck _(L, 1);
-            auto self = lua_get_lightcppobject(L, 1, TSubclass::MetaTag);
+            auto self = lua_get_self_lightcppobject(L, TSubclass::MetaTag);
             CppObjectMetadata other;
 
             bool equal;
@@ -129,7 +129,7 @@ public:
     {
         if constexpr (std::is_base_of_v<LessThanComparable, TSubclass>) {
             StackCheck _(L, 1);
-            auto self = lua_get_lightcppobject(L, 1, TSubclass::MetaTag);
+            auto self = lua_get_self_lightcppobject(L, TSubclass::MetaTag);
             CppObjectMetadata other;
 
             bool lt;
@@ -182,7 +182,7 @@ public:
         } else if constexpr (std::is_base_of_v<OpaqueIterable, TSubclass>) {
             return luaL_error(L, "Should use opaque __next!");
         } else {
-            auto self = lua_get_lightcppobject(L, 1, TSubclass::MetaTag);
+            auto self = lua_get_self_lightcppobject(L, TSubclass::MetaTag);
             return TSubclass::Next(L, self);
         }
     }
@@ -194,7 +194,7 @@ public:
         } else if constexpr (!std::is_base_of_v<OpaqueIterable, TSubclass>) {
             return luaL_error(L, "Should use non-opaque __next!");
         } else {
-            auto self = lua_get_opaque_lightcppobject(L, 1, TSubclass::MetaTag);
+            auto self = lua_get_opaque_self_lightcppobject(L, TSubclass::MetaTag);
             return TSubclass::Next(L, self);
         }
     }
@@ -202,7 +202,7 @@ public:
     static int NameProxy(lua_State* L)
     {
         StackCheck _(L, 1);
-        auto self = lua_get_lightcppobject(L, 1, TSubclass::MetaTag);
+        auto self = lua_get_self_lightcppobject(L, TSubclass::MetaTag);
         push(L, TSubclass::GetTypeName(L, self));
         return 1;
     }

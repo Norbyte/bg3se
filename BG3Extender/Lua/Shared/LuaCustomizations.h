@@ -43,6 +43,13 @@ CppObjectOpaque* lua_get_opaque_lightcppobject(lua_State* L, int idx, MetatableT
 bool lua_try_get_lightcppobject(lua_State* L, int idx, CppObjectMetadata& obj);
 bool lua_try_get_lightcppobject(lua_State* L, int idx, MetatableTag expectedMetatableTag, CppObjectMetadata& obj);
 
+// Inline fast path for fetching the self parameter (#1) in metamethods; throws the same errors as the functions above.
+// The definitions are in LuaCppObjectVal.inl, which must be included in translation units that instantiate metatables.
+CppObjectMetadata lua_get_self_lightcppobject(lua_State* L, MetatableTag expectedMetatableTag);
+CppObjectOpaque* lua_get_opaque_self_lightcppobject(lua_State* L, MetatableTag expectedMetatableTag);
+// Must be noreturn, otherwise the compiler has to keep the decoded object in memory on the fast path
+[[noreturn]] void lua_throw_self_error(lua_State* L, MetatableTag expectedMetatableTag);
+
 LifetimeHandle lua_get_opaque_lifetime(CppObjectOpaque* meta);
 uint16_t lua_get_opaque_property_map(CppObjectOpaque* meta);
 void* lua_get_opaque_ptr(CppObjectOpaque* meta);

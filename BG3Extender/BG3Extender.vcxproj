@@ -611,6 +611,7 @@ $(SolutionDir)x64\Release\ResourceBundler.exe "$(ProjectDir)LuaScripts" "$(Proje
     <None Include="Lua\Shared\EntityComponentEvents.inl" />
     <None Include="Lua\Shared\EntityEventHelpersClient.inl" />
     <None Include="Lua\Shared\EntityEventHelpersServer.inl" />
+    <None Include="Lua\Shared\LuaCppObjectVal.inl" />
     <None Include="Lua\Shared\LuaCustomizations.inl" />
     <None Include="Lua\Shared\LuaDelegate.inl" />
     <None Include="Lua\Shared\LuaGet.inl" />

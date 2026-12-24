@@ -690,6 +690,9 @@
     <None Include="Lua\Shared\LuaPush.inl">
       <Filter>Lua\Shared</Filter>
     </None>
+    <None Include="Lua\Shared\LuaCppObjectVal.inl">
+      <Filter>Lua\Shared</Filter>
+    </None>
     <None Include="Lua\Shared\LuaCustomizations.inl">
       <Filter>Lua\Shared</Filter>
     </None>

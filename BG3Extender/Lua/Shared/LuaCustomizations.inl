@@ -1,3 +1,6 @@
+#include <Lua/Shared/LuaCppObjectVal.inl>
+#include <ldebug.h>
+
 BEGIN_NS(lua)
 
 struct LuaInternalState
@@ -5,191 +8,11 @@ struct LuaInternalState
     TValue canonicalizationCache;
 };
 
-struct CppObjectUdata
-{
-    union
-    {
-        uint64_t _Pad; // Force 8-byte alignment
-        struct
-        {
-            MetatableTag Metatable;
-            StructTypeId PropertyMap;
-        };
-    };
-};
-
 struct CachedFixedString
 {
     FixedString Str;
     bool IsCached;
 };
-
-#define BIT_SUBFIELD(name, ty, offset, bits) \
-    static constexpr unsigned name##Bits = bits; \
-    static constexpr unsigned name##Offset = offset; \
-    static constexpr uint64_t name##Mask = (1ull << name##Bits) - 1; \
-    static_assert(name##Bits + name##Offset <= 64); \
-    static_assert(name##Bits <= sizeof(ty)*8); \
-    \
-    inline static constexpr ty Decode##name(uint64_t val) \
-    { \
-        return (ty)((val >> name##Offset) & name##Mask); \
-    } \
-    \
-    inline static constexpr uint64_t Encode##name(ty val) \
-    { \
-        return ((uint64_t)val << name##Offset); \
-    }
-
-
-// Lua C++ objects store an additional lifetime in the Lua value; however, for optimization purposes
-// only the lower 48 bits of the pointer are stored.
-// (Even though pointers in x64 are 64-bit, it only actually uses 48 bits; upper 16 bits are reserved.)
-// HOWEVER, this means that this storage format should not be used for values that use all 64 bits
-// (namely, bitfields).
-// Note: The type tag and meta tag fields must be kept at the same offset in each layout for cross-format compatibility.
-// 
-// 0        8        16       24       32       40       48       56       64
-// |--------|--------|--------|--------|--------|--------|--------|--------|
-// |   Lifetime 1    |                        Pointer                      |
-// |--------|--------|--------|--------|--------|--------|--------|--------|
-// |             Lifetime 2            |  Property Map   |  Meta  |  Type  |
-// |--------|--------|--------|--------|--------|--------|--------|--------|
-//
-// The heavy-object variant (LUA_TCPPOBJECT) keeps a copy of the C++ object as a Lua userdata.
-// This format has no pointer hacks, as Lua dereferences the full 64-bit value (GCobject); in addition,
-// all of the metadata needs to be kept behind the udata pointer, we can't just rely on the extra_ field.
-// As the object is managed by the Lua GC, there are no lifetime constraints on these objects.
-// 
-// 0        8        16       24       32       40       48       56       64
-// |--------|--------|--------|--------|--------|--------|--------|--------|
-// |                                Pointer                                |
-// |--------|--------|--------|--------|--------|--------|--------|--------|
-// |               Unused              |  Property Map   |  Meta  |  Type  |
-// |--------|--------|--------|--------|--------|--------|--------|--------|
-struct CppLightObjectVal
-{
-    BIT_SUBFIELD(RawPointer, uint64_t, 0, 48)
-    BIT_SUBFIELD(Lifetime1, uint64_t, 48, 16)
-       
-    // Note: Extra data starts at offset 8, i.e. Metatype is at 0 here
-    BIT_SUBFIELD(MetatableTag, uint8_t, 0, 7)
-    BIT_SUBFIELD(ValueClass, uint8_t, 7, 1)
-    BIT_SUBFIELD(PropertyMapTag, uint16_t, 8, 16)
-    BIT_SUBFIELD(Lifetime2, uint64_t, 24, 32)
-
-    inline CppLightObjectVal(TValue* val)
-        : value_(val)
-    {}
-    
-    inline CppLightObjectVal(lua_State* L, int idx)
-        : value_(lua_index2addr(L, idx))
-    {
-        if (!IsCppObject(value_)) {
-            luaL_error(L, "Param %d: expected a light C++ object, got %s", idx, GetDebugName(L, idx));
-        }
-    }
-
-    static inline bool IsCppObject(TValue* val)
-    {
-        return (ttislightcppobject(val) || ttiscppobject(val))
-            && DecodeValueClass(val) == 1;
-    }
-
-    static inline LifetimeHandle DecodeLifetime(uint64_t rawValue, uint64_t extra)
-    {
-        return LifetimeHandle((DecodeLifetime1(rawValue) << 32) | DecodeLifetime2(extra));
-    }
-
-    static inline void* DecodeRawPointer(TValue* value)
-    {
-        return (void*)DecodeRawPointer(lcppvalue(value));
-    }
-
-    static inline uint16_t DecodePropertyMapTag(TValue* value)
-    {
-        return DecodePropertyMapTag(valextra(value));
-    }
-
-    static inline LifetimeHandle DecodeLifetime(TValue* value)
-    {
-        return DecodeLifetime(lcppvalue(value), valextra(value));
-    }
-
-    static inline MetatableTag DecodeMetatableTag(TValue* value)
-    {
-        return (lua::MetatableTag)(DecodeMetatableTag(valextra(value)));
-    }
-
-    static inline uint8_t DecodeValueClass(TValue* value)
-    {
-        return DecodeValueClass(valextra(value));
-    }
-
-    static inline uint64_t MakeRaw(void const* ptr, LifetimeHandle lifetime)
-    {
-        return EncodeRawPointer((uint64_t)ptr) | EncodeLifetime1(lifetime.handle_ >> 32);
-    }
-
-    static inline uint64_t MakeExtra(MetatableTag metatableTag, uint16_t propertyMapTag, LifetimeHandle lifetime)
-    {
-        return EncodeMetatableTag((uint8_t)metatableTag)
-            | EncodeValueClass(1)
-            | EncodePropertyMapTag(propertyMapTag)
-            | EncodeLifetime2(lifetime.handle_ & 0xffffffffull);
-    }
-
-    static inline CppObjectUdata* GetUdata(TValue* value)
-    {
-        auto val = cppvalue(value);
-        return (CppObjectUdata*)getcppmem(val);
-    }
-
-    static inline void* DecodeObjectPointer(TValue* value)
-    {
-        if (ttislightcppobject(value)) {
-            return DecodeRawPointer(value);
-        } else {
-            auto udata = GetUdata(value);
-            return (void*)(udata + 1);
-        }
-    }
-
-    inline uint64_t RawValue() const
-    {
-        return lcppvalue(value_);
-    }
-
-    inline uint64_t Extra() const
-    {
-        return valextra(value_);
-    }
-
-    inline void* Ptr() const
-    {
-        return DecodeObjectPointer(value_);
-    }
-
-    inline uint16_t PropertyMapTag() const
-    {
-        return DecodePropertyMapTag(value_);
-    }
-
-    inline LifetimeHandle Lifetime() const
-    {
-        return DecodeLifetime(value_);
-    }
-
-    inline MetatableTag MetatableTag() const
-    {
-        return DecodeMetatableTag(value_);
-    }
-
-    TValue* value_;
-};
-
-
-
 
 // Light C++ object storage format that keeps all 64-bits of the value;
 // the property map tag is moved to the "extra" word, and no lifetime is kept.
@@ -395,6 +218,14 @@ uint16_t lua_get_opaque_property_map(CppObjectOpaque* meta)
 void* lua_get_opaque_ptr(CppObjectOpaque* meta)
 {
     return CppLightObjectVal::DecodeObjectPointer((TValue*)meta);
+}
+
+void lua_throw_self_error(lua_State* L, MetatableTag expectedMetatableTag)
+{
+    // Throws the appropriate error
+    lua_get_lightcppobject(L, 1, expectedMetatableTag);
+    // Not reached, as the getter above performs the same checks as lua_get_self_value()
+    luaG_runerror(L, "Param 1 must be a live %s", GetDebugName(expectedMetatableTag));
 }
 
 CppObjectMetadata lua_get_lightcppobject(lua_State* L, int idx, MetatableTag expectedMetatableTag, int expectedPropertyMap)
