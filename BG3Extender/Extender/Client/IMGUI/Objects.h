@@ -142,6 +142,7 @@ public:
 private:
     TextureOpaqueHandle TextureHandle{ 0 };
     ImTextureID TextureId{ 0 };
+    uint32_t TextureGeneration{ 0 };
 };
 
 
