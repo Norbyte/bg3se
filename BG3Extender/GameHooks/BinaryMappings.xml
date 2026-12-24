@@ -1029,6 +1029,46 @@
         Symbol="Noesis__VisualTreeHelper__HitTest" />
     </Mapping>
 
+    <Mapping Name="Noesis::BitmapSource::Create" AllowFail="true">
+      @target 48 89 5c 24 10 // mov     [rsp+10h], rbx
+      48 89 6c 24 18 // mov     [rsp+18h], rbp
+      48 89 74 24 20 // mov     [rsp+20h], rsi
+      48 89 4c 24 08 // mov     [rsp+8], rcx; BitmapSource Ptr return buffer
+      57 // push    rdi
+      b8 60 00 00 00 // mov     eax, 60h
+      e8 ?? ?? ?? ?? // call    __alloca_probe
+      48 2b e0 // sub     rsp, rax
+      0f 29 74 24 50 // movaps  [rsp+50h], xmm6
+      0f 28 f3 // movaps  xmm6, xmm3; dpiX
+      41 8b f0 // mov     esi, r8d; pixelHeight
+      8b ea // mov     ebp, edx; pixelWidth
+      48 8b d9 // mov     rbx, rcx
+      33 ff // xor     edi, edi
+      b9 00 01 00 00 // mov     ecx, 100h
+      e8 ?? ?? ?? ?? // call    Noesis::Alloc
+      <Target Type="Absolute" Offset="@target" Symbol="Noesis__BitmapSource__Create" />
+    </Mapping>
+
+    <!-- Both sigs from the function that decodes a WebP file into a texture -->
+    <Mapping Name="WebPGetFeaturesInternal" AllowFail="true">
+      4c 8d 44 24 20 // lea     r8, [rsp+20h]; WebPBitstreamFeatures
+      49 8b 0e // mov     rcx, [r14]; data
+      41 b9 09 02 00 00 // mov     r9d, 209h; WEBP_DECODER_ABI_VERSION
+      @ref1 e8 ?? ?? ?? ?? // call    WebPGetFeaturesInternal
+      85 c0 // test    eax, eax
+      0f 85 ?? ?? ?? ?? // jnz
+      <Target Type="Indirect" Offset="@ref1" Symbol="WebP__GetFeatures" />
+    </Mapping>
+
+    <Mapping Name="WebPDecode" AllowFail="true">
+      48 89 44 24 58 // mov     [rsp+58h], rax; config.output.u.RGBA.rgba
+      c7 44 24 54 01 00 00 00 // mov     dword ptr [rsp+54h], 1; config.output.is_external_memory
+      @ref1 e8 ?? ?? ?? ?? // call    WebPDecode
+      85 c0 // test    eax, eax
+      0f 94 c0 // setz    al
+      <Target Type="Indirect" Offset="@ref1" Symbol="WebP__Decode" />
+    </Mapping>
+
     <!-- Sigs: exposed as "IsReachable" -->
     <Mapping Name="eoc::AiGrid::FindPath">
       48 8b 83 a8 01 00 00 // mov     rax, [rbx+1A8h]

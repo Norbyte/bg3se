@@ -2,6 +2,7 @@
 #include <Lua/Libs/ClientUI/NsHelpers.inl>
 #include <Lua/Libs/ClientUI/CustomProperties.inl>
 #include <NsGui/UIElementCollection.h>
+#include <NsGui/BitmapSource.h>
 #include <NsCore/Boxing.h>
 #include <NsCore/String.h>
 #include <NsGui/IList.h>
@@ -180,6 +181,67 @@ Noesis::BaseComponent* Box(lua_State* L, lua::AnyRef value)
     return ptr;
 }
 
+// WebPDecoderConfig of the libwebp build linked into the game
+struct WebPDecoderConfig
+{
+    static constexpr int ABIVersion = 0x209;
+    static constexpr int ModeRGBA = 1;
+
+    int Width;
+    int Height;
+    int Features[8];
+    int OutputMode;
+    int OutputWidth;
+    int OutputHeight;
+    int OutputIsExternal;
+    uint8_t* OutputPixels;
+    int OutputStride;
+    size_t OutputSize;
+    uint8_t Unused[0xA0];
+};
+
+static_assert(offsetof(WebPDecoderConfig, OutputMode) == 0x28);
+static_assert(offsetof(WebPDecoderConfig, OutputSize) == 0x48);
+static_assert(sizeof(WebPDecoderConfig) == 0xF0);
+
+using WebPGetFeaturesProc = int (uint8_t const* data, size_t size, WebPDecoderConfig* features, int abiVersion);
+using WebPDecodeProc = int (uint8_t const* data, size_t size, WebPDecoderConfig* config);
+
+// Decodes a WebP file to an image that can be assigned to an ImageSource property.
+// Kept alive until the end of the frame, same as Box().
+Noesis::BaseComponent* CreateBitmapWebP(lua_State* L, StringView data)
+{
+    auto state = ecl::lua::ClientState::FromLua(L);
+    if (!state->GetDeferredUIEvents().IsDispatchingOnRenderThread()) {
+        luaL_error(L, "Ext.UI.CreateBitmapWebP: can only be called from Ext.UI.Defer()");
+        return nullptr;
+    }
+
+    auto const& sym = GetStaticSymbols();
+    auto getFeatures = (WebPGetFeaturesProc*)Noesis::RequireNoesisMapping(L, sym.WebP__GetFeatures, "WebPGetFeatures");
+    auto decode = (WebPDecodeProc*)Noesis::RequireNoesisMapping(L, sym.WebP__Decode, "WebPDecode");
+    auto create = (decltype(Noesis::BitmapSource::Create)*)Noesis::RequireNoesisMapping(L, sym.Noesis__BitmapSource__Create, "Noesis::BitmapSource::Create");
+
+    auto bytes = (uint8_t const*)data.data();
+    WebPDecoderConfig config{};
+    if (getFeatures(bytes, data.size(), &config, WebPDecoderConfig::ABIVersion) != 0) return nullptr;
+
+    auto width = config.Width, height = config.Height, stride = width * 4;
+    Array<uint8_t> pixels;
+    pixels.resize((uint32_t)(stride * height));
+    config.OutputMode = WebPDecoderConfig::ModeRGBA;
+    config.OutputIsExternal = 1;
+    config.OutputPixels = pixels.data();
+    config.OutputStride = stride;
+    config.OutputSize = pixels.size();
+    if (decode(bytes, data.size(), &config) != 0) return nullptr;
+
+    auto bitmap = create(width, height, 96.0f, 96.0f, pixels.data(), stride, Noesis::BitmapSource::Format_RGBA8);
+    auto ptr = bitmap.GetPtr();
+    state->GetBoxedValues().push_back(Noesis::Ptr<Noesis::BaseComponent>(ptr));
+    return ptr;
+}
+
 PlayerPickingHelper* GetPickingHelper(lua_State* L, uint16_t playerIndex)
 {
     auto picking = ecl::lua::ClientState::FromLua(L)->GetEntitySystemHelpers().GetSystem<ecl::PickingHelperManager>();
@@ -244,6 +306,7 @@ void RegisterUILib()
     MODULE_FUNCTION(RegisterType)
     MODULE_FUNCTION(Instantiate)
     MODULE_FUNCTION(Box)
+    MODULE_FUNCTION(CreateBitmapWebP)
     MODULE_FUNCTION(GetPickingHelper)
     MODULE_FUNCTION(GetCursorControl)
     MODULE_FUNCTION(GetDragDrop)

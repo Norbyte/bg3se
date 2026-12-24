@@ -25588,6 +25588,7 @@ local Ext_ClientTemplate = {}
 
 --- @class Ext_ClientUI
 --- @field Box fun(a1:AnyRef):NoesisBaseComponent
+--- @field CreateBitmapWebP fun(a1:StringView):NoesisBaseComponent
 --- @field Defer fun(a1:FunctionRef)
 --- @field EnableErrorReporting fun(a1:boolean)
 --- @field GetCursorControl fun():EclCursorControl
