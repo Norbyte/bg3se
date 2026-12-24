@@ -1117,7 +1117,7 @@ void DrawListManager::Update()
 	for (auto handle : markedForRelease_) {
 		auto drawList = pool_.Find(handle);
 		if (drawList && !(*drawList)->IsInUse()) {
-			GameFree(*drawList);
+			GameDelete(*drawList);
 			pool_.Free(handle);
 		}
 	}
