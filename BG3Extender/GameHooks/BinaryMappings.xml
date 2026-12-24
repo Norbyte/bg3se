@@ -1057,7 +1057,7 @@
       @ref1 e8 ?? ?? ?? ?? // call    WebPGetFeaturesInternal
       85 c0 // test    eax, eax
       0f 85 ?? ?? ?? ?? // jnz
-      <Target Type="Indirect" Offset="@ref1" Symbol="WebP__GetFeatures" />
+      <Target Type="Indirect" Offset="@ref1" Symbol="WebPGetFeaturesInternal" />
     </Mapping>
 
     <Mapping Name="WebPDecode" AllowFail="true">
@@ -1066,7 +1066,7 @@
       @ref1 e8 ?? ?? ?? ?? // call    WebPDecode
       85 c0 // test    eax, eax
       0f 94 c0 // setz    al
-      <Target Type="Indirect" Offset="@ref1" Symbol="WebP__Decode" />
+      <Target Type="Indirect" Offset="@ref1" Symbol="WebPDecode" />
     </Mapping>
 
     <!-- Sigs: exposed as "IsReachable" -->

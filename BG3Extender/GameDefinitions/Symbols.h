@@ -150,8 +150,8 @@ struct StaticSymbols : Noncopyable<StaticSymbols>
     void* Noesis__VisualTreeHelper__HitTest{ nullptr };
     void* Noesis__BitmapSource__Create{ nullptr };
 
-    void* WebP__GetFeatures{ nullptr };
-    void* WebP__Decode{ nullptr };
+    void* WebPGetFeaturesInternal{ nullptr };
+    void* WebPDecode{ nullptr };
 
     void* ui__DataContextProvider__ExecuteCommandQueues{ nullptr };
     void* ui__deferred__PredicatesManager__UpdateFromUI{ nullptr };

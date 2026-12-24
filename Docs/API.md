@@ -1384,7 +1384,7 @@ end)
 
 #### Ext.UI.CreateBitmapWebP(data): BaseComponent
 
-Decodes the contents of a WebP file (a binary Lua string, e.g. a rendered `ClientCharacterIconResult.Icon`) to a Noesis `BitmapSource`. Returns `nil` if the data is not a valid WebP image. Can only be called from `Ext.UI.Defer()`. The image is kept alive until the end of the frame; the UI keeps its own reference once it is assigned to a property.
+Decodes the contents of a WebP file (a binary Lua string, e.g. a rendered `ClientCharacterIconResult.Icon`) to a Noesis `BitmapSource`. Returns `nil` if the data is not a valid still WebP image, or if it is larger than 4096x4096. Can only be called from `Ext.UI.Defer()`. The image is kept alive until the end of the frame; the UI keeps its own reference once it is assigned to a property.
 
 Example:
 ```lua
