@@ -163,8 +163,37 @@ bool TimerManager::IsPaused(TimerHandle handle)
     return timer && timer->Paused;
 }
 
+void TimerManager::OffsetTimers(double time)
+{
+    queue_ = {};
+
+    auto offset = [&](BaseTimer& timer) {
+        if (!timer.Paused) {
+            timer.Time += time;
+            QueueTimer(timer);
+        }
+    };
+
+    uint32_t index{ 0 };
+    while (auto timer = ephemeralTimers_.Next(index)) {
+        offset(*timer);
+    }
+
+    index = 0;
+    while (auto timer = persistentTimers_.Next(index)) {
+        offset(*timer);
+    }
+}
+
 void TimerManager::Update(double time)
 {
+    if (!updated_) {
+        // The current time wasn't known until now, so timers added before this
+        // (eg. while loading scripts) were started at time 0
+        updated_ = true;
+        OffsetTimers(time);
+    }
+
     lastUpdate_ = time;
 
     for (auto const& timer : pendingRestore_) {
@@ -200,7 +229,7 @@ void TimerManager::FireTimer(TimerQueueEntry const& entry)
                 if (json::Parse(L, timer->ArgsJson)) {
                     RegistryEntry args(L, -1);
                     lua_pop(L, 1);
-                    eventQueue_.Call(*callback, std::move(args), entry.Handle);
+                    eventQueue_.CallTagged(entry.Handle, *callback, std::move(args), entry.Handle);
                 } else {
                     ERR("Unable to parse persistent timer payload for '%s'!", timer->Callback.GetString());
                 }
@@ -213,7 +242,7 @@ void TimerManager::FireTimer(TimerQueueEntry const& entry)
     } else {
         auto timer = ephemeralTimers_.Find((uint32_t)entry.Handle);
         if (timer != nullptr && entry.Matches(*timer)) {
-            eventQueue_.Call(timer->Callback, entry.Handle);
+            eventQueue_.CallTagged(entry.Handle, timer->Callback, entry.Handle);
             RepeatOrReleaseTimer(*timer);
         }
     }
@@ -297,10 +326,13 @@ void TimerSystem::Update(double time)
 
 bool TimerSystem::Cancel(TimerHandle handle)
 {
+    // The timer may have expired in this update without its callback being called yet
+    bool cancelled = eventQueue_.Cancel(handle);
+
     if (handle & TimerManager::RealtimeFlag) {
-        return realtime_.Cancel(handle);
+        return realtime_.Cancel(handle) || cancelled;
     } else {
-        return game_.Cancel(handle);
+        return game_.Cancel(handle) || cancelled;
     }
 }
 
