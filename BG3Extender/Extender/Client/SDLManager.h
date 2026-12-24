@@ -38,8 +38,21 @@ public:
     void DestroyUI();
     void NewFrame();
     void InjectEvent(SDL_Event const& evt);
+    void SetImeData(bool wantVisible, float inputPosX, float inputPosY, float inputLineHeight, float displaySizeX, float displaySizeY);
 
 private:
+    struct PendingImeData
+    {
+        bool Dirty{ false };
+        bool WantVisible{ false };
+        float InputPosX{ 0.0f };
+        float InputPosY{ 0.0f };
+        float InputLineHeight{ 0.0f };
+        float DisplaySizeX{ 0.0f };
+        float DisplaySizeY{ 0.0f };
+    };
+
+    void ApplyImePositionOnWindowThread();
     void SDLCreateWindowHooked(const char* title,
         int x, int y, int w,
         int h, uint32_t flags,
@@ -52,7 +65,11 @@ private:
     void SDLStopTextInputHooked(SDLStartTextInputProc* wrapped);
 
     SDL_Window* window_{ nullptr };
+    HWND hwnd_{ nullptr };
     bool enableUI_{ false };
+    bool wasWantTextInput_{ false };
+    std::mutex imeMutex_;
+    PendingImeData pendingIme_;
     std::recursive_mutex mutex_;
     std::recursive_mutex injectedEventMutex_;
     Array<SDL_Event> injectedEvents_;

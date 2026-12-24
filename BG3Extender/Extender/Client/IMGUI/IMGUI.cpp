@@ -2042,6 +2042,18 @@ void IMGUIManager::InitializeUI()
     GImGui->PlatformIO.Platform_GetClipboardTextFn = getClipboardText;
     GImGui->PlatformIO.Platform_SetClipboardTextFn = setClipboardText;
 
+    // Defer IME positioning to the SDL window thread; IMM32 calls from the client update thread silently fail
+    GImGui->PlatformIO.Platform_SetImeDataFn = [](ImGuiContext* ctx, ImGuiViewport*, ImGuiPlatformImeData* data) {
+        if (ctx == nullptr || data == nullptr || gExtender == nullptr) return;
+        gExtender->GetClient().GetSDL().SetImeData(
+            data->WantVisible,
+            data->InputPos.x,
+            data->InputPos.y,
+            data->InputLineHeight,
+            ctx->IO.DisplaySize.x,
+            ctx->IO.DisplaySize.y);
+    };
+
     UpdateStyle();
 
     LoadFont(GFS.strTiny, "", 24.0f);
