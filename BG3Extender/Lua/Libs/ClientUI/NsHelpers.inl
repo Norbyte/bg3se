@@ -307,6 +307,27 @@ static size_t InlineValueSize(Type const* type)
     return 0;
 }
 
+static bool IsRestrictedCommand(Type const* objectType, Symbol propertyName)
+{
+    if (objectType == nullptr) return false;
+
+    auto& names = gStaticSymbols.DeferredNames;
+    if (objectType->GetTypeId() == names.DCSavegames) {
+        return true;
+    }
+
+    if (objectType->GetTypeId() == names.DCModBrowser
+        && (propertyName == names.EndorseModCommand
+            || propertyName == names.ReportModCommand
+            || propertyName == names.SubscribeModCommand
+            || propertyName == names.UninstallModCommand
+            || propertyName == names.UnsubscribeModCommand)) {
+        return true;
+    }
+
+    return false;
+}
+
 void StoredValueHelpers::PushValue(lua_State* L, Type const* type, void* val, Type const* objectType, Symbol* propertyName)
 {
     auto& classes = gStaticSymbols.TypeClasses;
@@ -374,22 +395,11 @@ void StoredValueHelpers::PushValue(lua_State* L, Type const* type, void* val, Ty
 
         if (objectType != nullptr
             && obj != nullptr
-            && obj->GetClassType()->GetBase() == classes.BaseCommand.Type) {
-
-            if (objectType->GetTypeId() == gStaticSymbols.DeferredNames.DCSavegames) {
-                lua::push(L, nullptr);
-                return;
-            }
-
-            if (objectType->GetTypeId() == gStaticSymbols.DeferredNames.DCModBrowser
-                && (*propertyName == gStaticSymbols.DeferredNames.EndorseModCommand
-                    || *propertyName == gStaticSymbols.DeferredNames.ReportModCommand
-                    || *propertyName == gStaticSymbols.DeferredNames.SubscribeModCommand
-                    || *propertyName == gStaticSymbols.DeferredNames.UninstallModCommand
-                    || *propertyName == gStaticSymbols.DeferredNames.UnsubscribeModCommand)) {
-                lua::push(L, nullptr);
-                return;
-            }
+            && propertyName != nullptr
+            && obj->GetClassType()->GetBase() == classes.BaseCommand.Type
+            && IsRestrictedCommand(objectType, *propertyName)) {
+            lua::push(L, nullptr);
+            return;
         }
 
         if (obj == nullptr) {
@@ -849,6 +859,248 @@ bool UIElementHelpers::Unsubscribe(lua_State* L, UIElement* o, uint64_t index)
 {
     auto state = static_cast<ecl::lua::ClientState*>(lua::State::FromLua(L));
     return state->GetUIEvents().Unsubscribe((ecl::lua::UIEventHooks::SubscriptionIndex)index);
+}
+
+static bool ResolveCommandParameterRaw(UIElement const* o, TypeClass const* cls,
+    Type const*& outType, Symbol& outName, void*& outRaw, Ptr<BaseComponent>& outKeepAlive)
+{
+    auto prop = TypeHelpers::GetDependencyProperty(cls, bg3se::FixedString("CommandParameter"));
+    if (prop == nullptr) {
+        return false;
+    }
+
+    auto valIt = o->mValues.Find(prop);
+    if (valIt == o->mValues.End() || valIt->value == nullptr || !valIt->value->flags.isInitialized) {
+        return false;
+    }
+
+    auto sv = valIt->value;
+    outType = prop->GetType();
+    outName = prop->GetName();
+
+    if (sv->flags.isComplex) {
+        auto complex = sv->value.complex;
+        if (complex == nullptr) {
+            return false;
+        }
+
+        outRaw = complex->base;
+        if (outRaw == nullptr && sv->flags.isExpression && complex->expression) {
+            outKeepAlive = complex->expression->Evaluate();
+            outRaw = outKeepAlive.GetPtr();
+        }
+    } else {
+        outRaw = sv->value.simple;
+    }
+
+    return true;
+}
+
+static ICommand* TryReadCommandFromProperty(BaseObject const* obj, TypeProperty const* prop)
+{
+    auto& types = gStaticSymbols.Types;
+    auto& classes = gStaticSymbols.TypeClasses;
+    auto propType = prop->GetContentType();
+    if (propType == types.ICommand.Type) {
+        return *static_cast<ICommand**>(const_cast<void*>(prop->Get(obj)));
+    }
+
+    auto typeOfType = propType->GetClassType();
+    if (typeOfType == types.TypePointer.Type) {
+        auto inner = static_cast<TypePointer const*>(propType)->GetStaticContentType();
+        if (inner == types.ICommand.Type) {
+            ICommand* cmd{ nullptr };
+            prop->GetCopy(obj, &cmd);
+            return cmd;
+        }
+        if (TypeHelpers::IsDescendantOf(inner, classes.BaseCommand.Type)) {
+            BaseObject* raw{ nullptr };
+            prop->GetCopy(obj, &raw);
+            return raw ? static_cast<ICommand*>(static_cast<BaseCommand*>(raw)) : nullptr;
+        }
+    } else if (typeOfType == types.TypePtr.Type) {
+        auto inner = static_cast<TypePtr const*>(propType)->GetStaticContentType();
+        auto ptr = static_cast<Ptr<BaseRefCounted>*>(const_cast<void*>(prop->Get(obj)));
+        auto raw = ptr->GetPtr();
+        if (raw == nullptr) return nullptr;
+        if (inner == types.ICommand.Type) {
+            return static_cast<ICommand*>(static_cast<void*>(raw));
+        }
+        if (TypeHelpers::IsDescendantOf(inner, classes.BaseCommand.Type)) {
+            return static_cast<ICommand*>(static_cast<BaseCommand*>(raw));
+        }
+    }
+
+    return nullptr;
+}
+
+static bool IsElementCommandRestricted(UIElement const* o, ICommand const* cmd)
+{
+    if (o == nullptr || cmd == nullptr) return false;
+
+    auto& names = gStaticSymbols.DeferredNames;
+    auto& classes = gStaticSymbols.TypeClasses;
+
+    auto matchesRestrictedOnDataContext = [&](BaseObject const* dc) -> bool {
+        if (dc == nullptr) return false;
+        auto dcType = dc->GetClassType();
+        if (dcType == nullptr) return false;
+        auto dcTypeId = dcType->GetTypeId();
+        if (dcTypeId != names.DCSavegames && dcTypeId != names.DCModBrowser) {
+            return false;
+        }
+
+        auto const& cached = gClassCache.GetClass(dcType);
+        for (auto const& entry : cached.Names) {
+            auto prop = entry.Value().Property;
+            if (prop == nullptr) continue;
+            if (!IsRestrictedCommand(dcType, prop->GetName())) continue;
+            auto candidate = TryReadCommandFromProperty(dc, prop);
+            if (candidate == cmd) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    auto checkElement = [&](Visual const* vis) -> bool {
+        if (vis == nullptr) return false;
+        auto visType = vis->GetClassType();
+        if (visType == nullptr) return false;
+        auto dcProp = TypeHelpers::GetDependencyProperty(visType, bg3se::FixedString("DataContext"));
+        if (dcProp == nullptr) return false;
+        auto it = vis->mValues.Find(dcProp);
+        if (it == vis->mValues.End() || it->value == nullptr || !it->value->flags.isInitialized) {
+            return false;
+        }
+        auto sv = it->value;
+        void* raw = sv->flags.isComplex
+            ? (sv->value.complex ? sv->value.complex->base : nullptr)
+            : sv->value.simple;
+        if (raw == nullptr) return false;
+        auto dc = static_cast<BaseObject*>(raw);
+        return TypeHelpers::IsDescendantOf(dc->GetClassType(), classes.BaseObject.Type)
+            && matchesRestrictedOnDataContext(dc);
+    };
+
+    // Walk visual ancestors and TemplatedParent (for DataTemplate buttons) to catch inherited DataContexts
+    Visual const* cur = o;
+    for (int depth = 0; cur != nullptr && depth < 64; ++depth) {
+        if (checkElement(cur)) return true;
+        if (TypeHelpers::IsDescendantOf(cur->GetClassType(), classes.FrameworkElement.Type)) {
+            auto tp = static_cast<FrameworkElement const*>(cur)->mTemplatedParent;
+            if (tp != nullptr && checkElement(tp)) return true;
+        }
+        cur = cur->mVisualParent;
+    }
+
+    return false;
+}
+
+static ICommand* ResolveElementCommand(UIElement const* o, TypeClass const* cls)
+{
+    auto& types = gStaticSymbols.Types;
+    if (auto prop = TypeHelpers::GetProperty(cls, bg3se::FixedString("Command"))) {
+        if (auto cmd = TryReadCommandFromProperty(o, prop)) {
+            return cmd;
+        }
+    }
+
+    if (auto dp = TypeHelpers::GetDependencyProperty(cls, bg3se::FixedString("Command"))) {
+        auto valIt = o->mValues.Find(dp);
+        if (valIt != o->mValues.End() && valIt->value != nullptr && valIt->value->flags.isInitialized) {
+            auto sv = valIt->value;
+            void* raw = sv->flags.isComplex
+                ? (sv->value.complex ? sv->value.complex->base : nullptr)
+                : sv->value.simple;
+            if (dp->GetType() == types.ICommand.Type) {
+                return static_cast<ICommand*>(raw);
+            }
+        }
+    }
+
+    return nullptr;
+}
+
+bool UIElementHelpers::Press(lua_State* L, UIElement* o)
+{
+    if (o == nullptr) return false;
+
+    if (!ecl::lua::ClientState::FromLua(L)->GetDeferredUIEvents().IsDispatchingOnRenderThread()) {
+        WARN_ONCE(
+            "Calling UIElement:Press() outside Ext.UI.Defer(...) carries a risk of crashing; "
+            "invoke it from a deferred UI context."
+        );
+    }
+
+    auto cls = o->GetClassType();
+    if (cls == nullptr) return false;
+
+    // Refuse disabled controls when IsEnabled is explicitly stored as false
+    if (auto isEnabledProp = TypeHelpers::GetDependencyProperty(cls, bg3se::FixedString("IsEnabled"))) {
+        auto it = o->mValues.Find(isEnabledProp);
+        if (it != o->mValues.End() && it->value != nullptr && it->value->flags.isInitialized
+            && isEnabledProp->GetType() == gStaticSymbols.Types.Bool.Type) {
+            auto raw = it->value->flags.isComplex
+                ? (it->value->value.complex ? it->value->value.complex->base : nullptr)
+                : it->value->value.simple;
+            if ((reinterpret_cast<uintptr_t>(raw) & 0xFF) == 0) {
+                return false;
+            }
+        }
+    }
+
+    auto cmd = ResolveElementCommand(o, cls);
+    if (cmd == nullptr) return false;
+    if (IsElementCommandRestricted(o, cmd)) return false;
+
+    // Resolve CommandParameter (including MultiBinding / Binding expressions such as ls.LSMultiBindingData)
+    Type const* paramType{ nullptr };
+    Symbol paramName;
+    void* paramRaw{ nullptr };
+    Ptr<BaseComponent> keepAlive;
+    BaseComponent* param{ nullptr };
+    if (ResolveCommandParameterRaw(o, cls, paramType, paramName, paramRaw, keepAlive) && paramRaw != nullptr) {
+        if (paramType == nullptr || TypeHelpers::IsDescendantOf(paramType, gStaticSymbols.TypeClasses.BaseComponent.Type)) {
+            param = static_cast<BaseComponent*>(paramRaw);
+        }
+    }
+
+    if (!cmd->CanExecute(param)) return false;
+
+    cmd->Execute(param);
+    return true;
+}
+
+UserReturn UIElementHelpers::GetCommandParameter(lua_State* L, UIElement const* o)
+{
+    if (o == nullptr) {
+        lua::push(L, nullptr);
+        return 1;
+    }
+
+    auto cls = o->GetClassType();
+    if (cls == nullptr) {
+        lua::push(L, nullptr);
+        return 1;
+    }
+
+    Type const* propType{ nullptr };
+    Symbol propName;
+    void* raw{ nullptr };
+    Ptr<BaseComponent> keepAlive;
+    if (!ResolveCommandParameterRaw(o, cls, propType, propName, raw, keepAlive)) {
+        lua::push(L, nullptr);
+        return 1;
+    }
+
+    if (keepAlive) {
+        // Keep freshly evaluated value alive until the end of the frame (same as Ext.UI.Box)
+        ecl::lua::ClientState::FromLua(L)->GetBoxedValues().push_back(keepAlive);
+    }
+
+    StoredValueHelpers::PushValue(L, propType, raw, cls, &propName);
+    return 1;
 }
 
 FrameworkElement* FrameworkElementHelpers::GetLogicalParent(FrameworkElement const* o)
