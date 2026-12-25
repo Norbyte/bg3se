@@ -65,7 +65,6 @@ private:
     bool MatchPattern(uint8_t const * start) const;
     void ScanPrefix1(uint8_t const * start, uint8_t const * end, std::function<ScanAction (uint8_t const *)> callback) const;
     void ScanPrefix2(uint8_t const * start, uint8_t const * end, std::function<ScanAction (uint8_t const *)> callback) const;
-    void ScanPrefix4(uint8_t const * start, uint8_t const * end, std::function<ScanAction (uint8_t const *)> callback) const;
 };
 
 uint8_t const * AsmResolveInstructionRef(uint8_t const * code);
