@@ -30,6 +30,8 @@ private:
     std::shared_mutex modMapMutex_;
     std::unordered_map<STDString, FixedString> modDirectoryToModMap_;
     std::unordered_map<FixedString, StatsEntryModMapping> statsEntryToModMap_;
+    // Entries by index in PreParsedDataBuffers; an entry keeps its index until the load is finished
+    std::vector<StatsEntryModMapping> statsEntriesByIndex_;
     FixedString statLastTxtMod_;
     bool loadingStats_{ false };
 };

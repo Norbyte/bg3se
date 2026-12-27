@@ -9,12 +9,19 @@ void StatLoadOrderHelper::OnLoadStarted()
     loadingStats_ = true;
     statLastTxtMod_ = FixedString{};
     statsEntryToModMap_.clear();
+    statsEntriesByIndex_.clear();
     UpdateModDirectoryMap();
 }
 
 void StatLoadOrderHelper::OnLoadFinished()
 {
     OnStatFileOpened();
+
+    for (auto const& kv : GetStaticSymbols().GetStats()->PreParsedDataBufferMap) {
+        statsEntryToModMap_.insert_or_assign(kv.Key, statsEntriesByIndex_[(uint32_t)kv.Value]);
+    }
+
+    statsEntriesByIndex_.clear();
     loadingStats_ = false;
 }
 
@@ -33,20 +40,18 @@ void StatLoadOrderHelper::UpdateModDirectoryMap()
 
 void StatLoadOrderHelper::OnStatFileOpened()
 {
-    auto stats = GetStaticSymbols().GetStats();
-    auto const& bufs = stats->PreParsedDataBufferMap;
-    for (auto const& kv : bufs) {
-        auto preParseBuf = stats->PreParsedDataBuffers[(uint32_t)kv.Value];
-        auto entry = statsEntryToModMap_.find(kv.Key);
-        if (entry == statsEntryToModMap_.end()) {
-            StatsEntryModMapping mapping;
-            mapping.FirstMod = statLastTxtMod_;
-            mapping.LastMod = statLastTxtMod_;
-            mapping.PreParseBuf = preParseBuf;
-            statsEntryToModMap_.insert(std::make_pair(kv.Key, mapping));
-        } else if (entry->second.PreParseBuf != preParseBuf) {
-            entry->second.LastMod = statLastTxtMod_;
-            entry->second.PreParseBuf = preParseBuf;
+    // This runs for every stats file, so avoid going through PreParsedDataBufferMap here
+    auto const& bufs = GetStaticSymbols().GetStats()->PreParsedDataBuffers;
+    for (uint32_t i = 0; i < bufs.size(); i++) {
+        if (i == statsEntriesByIndex_.size()) {
+            statsEntriesByIndex_.push_back({
+                .FirstMod = statLastTxtMod_,
+                .LastMod = statLastTxtMod_,
+                .PreParseBuf = bufs[i]
+            });
+        } else if (statsEntriesByIndex_[i].PreParseBuf != bufs[i]) {
+            statsEntriesByIndex_[i].LastMod = statLastTxtMod_;
+            statsEntriesByIndex_[i].PreParseBuf = bufs[i];
         }
     }
 }
