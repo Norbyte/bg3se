@@ -70,12 +70,16 @@ function EventManager:RegisterNetListener(channel, fn)
     _PW("Ext.RegisterNetListener(" .. channel .. ") is deprecated; consider using Ext.Net.CreateChannel() instead")
 end
 
+-- Bound these dispatch loops to the listeners present at entry.
+-- Callbacks registered during a dispatch start with the next message or command.
 if Ext.Config.PerfMessagesEnabled then
 
     -- Separate profiler-enabled version for perf reasons
     function EventManager:NetMessageReceived(channel, payload, userId)
         if self.NetListeners[channel] ~= nil then
-            for i,callback in pairs(self.NetListeners[channel]) do
+            local listeners = self.NetListeners[channel]
+            for i = 1, #listeners do
+                local callback = listeners[i]
                 local startTime = Ext.Timer.MicrosecTime()
                 local ok, err = xpcall(callback, debug.traceback, channel, payload, userId)
                 local took = Ext.Timer.MicrosecTime() - startTime
@@ -95,7 +99,9 @@ else
 
     function EventManager:NetMessageReceived(channel, payload, userId)
         if self.NetListeners[channel] ~= nil then
-            for i,callback in pairs(self.NetListeners[channel]) do
+            local listeners = self.NetListeners[channel]
+            for i = 1, #listeners do
+                local callback = listeners[i]
                 local ok, err = xpcall(callback, debug.traceback, channel, payload, userId)
                 if not ok then
                     _PE("Error during NetMessage dispatch: ", err)
@@ -116,7 +122,8 @@ function EventManager:DoConsoleCommand(cmd)
 
     local listeners = self.ConsoleCommandListeners[params[1]]
     if listeners ~= nil then
-        for i,callback in pairs(listeners) do
+        for i = 1, #listeners do
+            local callback = listeners[i]
             local status, result = xpcall(callback, debug.traceback, table.unpack(params))
             if not status then
                 _PE("Error during console command callback: ", result)
