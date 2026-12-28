@@ -1,5 +1,7 @@
 #include <Lua/Libs/Timer.h>
 #include <chrono>
+#include <cmath>
+#include <limits>
 
 /// <lua_module>Timer</lua_module>
 BEGIN_NS(lua::timer)
@@ -252,11 +254,20 @@ void TimerManager::RepeatOrReleaseTimer(BaseTimer& timer)
 {
     if (timer.Repeat > 0.0f) {
         timer.Time += timer.Repeat;
-        // We try to avoid timer drift if possible; if the timer fell significantly behind
-        // (i.e. lag or repeat time < frame time), compensate by adjusting
-        // to the current game time.
-        if (timer.Time < lastUpdate_ - (2.0f * timer.Repeat)) {
-            timer.Time = lastUpdate_;
+        // Keep the original cadence after short stalls, but never queue a
+        // repeat for a deadline the current update has already reached.
+        if (timer.Time <= lastUpdate_) {
+            auto lag = lastUpdate_ - timer.Time;
+            if (lag > 2.0 * timer.Repeat) {
+                timer.Time = lastUpdate_ + timer.Repeat;
+            } else {
+                timer.Time += (std::floor(lag / timer.Repeat) + 1.0) * timer.Repeat;
+            }
+
+            // A sub-ULP interval can round back to the current timestamp.
+            if (timer.Time <= lastUpdate_) {
+                timer.Time = std::nextafter(lastUpdate_, std::numeric_limits<double>::infinity());
+            }
         }
         pendingRepeat_.push_back(timer.Handle);
     } else {
