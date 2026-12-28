@@ -159,6 +159,17 @@ public:
 #endif
     {}
 
+    DeferredLuaDelegateQueue(DeferredLuaDelegateQueue const&) = delete;
+    DeferredLuaDelegateQueue& operator=(DeferredLuaDelegateQueue const&) = delete;
+
+    ~DeferredLuaDelegateQueue()
+    {
+        // A Lua reset can discard pending calls before the next flush.
+        for (auto call : queue_) {
+            GameDelete(call);
+        }
+    }
+
     template <class TRet, class... TArgs>
     void Call(LuaDelegate<TRet(TArgs...)> const& delegate, TArgs... args)
     {
