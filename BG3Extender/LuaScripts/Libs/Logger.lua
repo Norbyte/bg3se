@@ -27,9 +27,11 @@ function Logger:Log(moduleUuid, level, topic, ...)
             Level = level,
             Message = {...}
         }
-        Ext.Events.Log:Throw(evt)
-        prevented = evt.ActionPrevented
+        local event = Ext.Events.Log
+        local ok, err = pcall(event.Throw, event, evt)
         self.DispatchingLogEvent = false
+        if not ok then error(err, 0) end
+        prevented = evt.ActionPrevented
     end
 
     if not prevented then
