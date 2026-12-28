@@ -4,7 +4,7 @@ local FileLoader = {
 }
 
 function FileLoader:Require(mod, path)
-    local fullName
+    local fullName, owner
     if path == nil then
         if mod:sub(1, 10) == "builtin://" then
             fullName = mod
@@ -13,14 +13,16 @@ function FileLoader:Require(mod, path)
                 error("Ext.Require() called without a mod, but the current mod UUID is not known!");
             end
         
-            fullName = ModuleUUID .. "/" .. mod
+            owner = ModuleUUID
+            fullName = owner .. "/" .. mod
         end
     else
         fullName = mod .. "/" .. path
     end
 
-    if self.LoadedFiles[fullName] ~= nil then
-        return table.unpack(self.LoadedFiles[fullName])
+    local loaded = self.LoadedFiles[fullName]
+    if loaded ~= nil then
+        return table.unpack(loaded, 1, loaded.n)
     end
     
     local env
@@ -29,15 +31,14 @@ function FileLoader:Require(mod, path)
         env = getfenv(2)
     end
 
-    local loaded
     if path == nil then
-        loaded = {Ext.Utils.Include(ModuleUUID, mod, env)}
+        loaded = table.pack(Ext.Utils.Include(owner, mod, env))
     else
-        loaded = {Ext.Utils.Include(mod, path, env)}
+        loaded = table.pack(Ext.Utils.Include(mod, path, env))
     end
 
     self.LoadedFiles[fullName] = loaded
-    return table.unpack(loaded)
+    return table.unpack(loaded, 1, loaded.n)
 end
 
 return FileLoader
