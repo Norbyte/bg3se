@@ -353,7 +353,7 @@ namespace bg3se
         return path;
     }
 
-    std::optional<int> ExtensionStateBase::LuaLoadGameFile(FileReaderPin & reader, StringView scriptName, int globalsIdx)
+    std::optional<int> ExtensionStateBase::LuaLoadGameFile(lua_State* L, FileReaderPin & reader, StringView scriptName, int globalsIdx)
     {
         if (!reader.IsLoaded()) {
             OsiErrorS("Attempted to load script from invalid file reader");
@@ -366,10 +366,10 @@ namespace bg3se
             return {};
         }
 
-        return lua->LoadScript(reader.ToString(), scriptName, globalsIdx);
+        return lua->LoadScript(L, reader.ToString(), scriptName, globalsIdx);
     }
 
-    std::optional<int> ExtensionStateBase::LuaLoadGameFile(StringView path, StringView scriptName,
+    std::optional<int> ExtensionStateBase::LuaLoadGameFile(lua_State* L, StringView path, StringView scriptName,
         bool warnOnError, int globalsIdx)
     {
         auto fullPath = GetAndValidatePath(path, PathRootType::Data);
@@ -389,7 +389,7 @@ namespace bg3se
         loadedFiles_.insert(std::make_pair(scriptName, path));
         loadedFileFullPaths_.insert(std::make_pair(scriptName, *fullPath));
 
-        auto result = LuaLoadGameFile(reader, scriptName.empty() ? path : scriptName, globalsIdx);
+        auto result = LuaLoadGameFile(L, reader, scriptName.empty() ? path : scriptName, globalsIdx);
 
         if (!result) {
             STDString trackedName{ scriptName };
@@ -407,7 +407,7 @@ namespace bg3se
         return result;
     }
 
-    std::optional<int> ExtensionStateBase::LuaLoadModScript(StringView modNameGuid, StringView fileName,
+    std::optional<int> ExtensionStateBase::LuaLoadModScript(lua_State* L, StringView modNameGuid, StringView fileName,
         bool warnOnError, int globalsIdx)
     {
         auto mod = GetModManager()->FindModByNameGuid(modNameGuid.data());
@@ -426,10 +426,10 @@ namespace bg3se
         scriptName += "/";
         scriptName += fileName;
 
-        return LuaLoadGameFile(path, scriptName, warnOnError, globalsIdx);
+        return LuaLoadGameFile(L, path, scriptName, warnOnError, globalsIdx);
     }
 
-    std::optional<int> ExtensionStateBase::LuaLoadBuiltinFile(StringView path, bool warnOnError, int globalsIdx)
+    std::optional<int> ExtensionStateBase::LuaLoadBuiltinFile(lua_State* L, StringView path, bool warnOnError, int globalsIdx)
     {
         auto file = gExtender->GetLuaBuiltinBundle().GetResource(path);
         if (!file) {
@@ -447,16 +447,16 @@ namespace bg3se
 
         auto scriptName = STDString("builtin://");
         scriptName += path;
-        return lua->LoadScript(*file, scriptName, globalsIdx);
+        return lua->LoadScript(L, *file, scriptName, globalsIdx);
     }
 
-    std::optional<int> ExtensionStateBase::LuaLoadFile(StringView path, StringView scriptName,
+    std::optional<int> ExtensionStateBase::LuaLoadFile(lua_State* L, StringView path, StringView scriptName,
         bool warnOnError, int globalsIdx)
     {
         if (path.starts_with("builtin://")) {
-            return LuaLoadBuiltinFile(path.substr(10), warnOnError, globalsIdx);
+            return LuaLoadBuiltinFile(L, path.substr(10), warnOnError, globalsIdx);
         } else {
-            return LuaLoadGameFile(path, scriptName, warnOnError, globalsIdx);
+            return LuaLoadGameFile(L, path, scriptName, warnOnError, globalsIdx);
         }
     }
 

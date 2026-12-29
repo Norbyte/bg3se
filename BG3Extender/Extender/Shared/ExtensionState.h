@@ -107,13 +107,14 @@ namespace bg3se
         std::optional<STDString> ResolveModScriptPath(StringView modNameGuid, StringView fileName);
         STDString ResolveModScriptPath(Module const& mod, StringView fileName);
 
-        std::optional<int> LuaLoadGameFile(FileReaderPin & reader, StringView scriptName, int globalsIdx = 0);
-        std::optional<int> LuaLoadGameFile(StringView path, StringView scriptName,
+        // Scripts are executed on L and their return values are left on its stack
+        std::optional<int> LuaLoadGameFile(lua_State* L, FileReaderPin & reader, StringView scriptName, int globalsIdx = 0);
+        std::optional<int> LuaLoadGameFile(lua_State* L, StringView path, StringView scriptName,
             bool warnOnError = true, int globalsIdx = 0);
-        std::optional<int> LuaLoadModScript(StringView modNameGuid, StringView fileName,
+        std::optional<int> LuaLoadModScript(lua_State* L, StringView modNameGuid, StringView fileName,
             bool warnOnError = true, int globalsIdx = 0);
-        std::optional<int> LuaLoadBuiltinFile(StringView fileName, bool warnOnError = true, int globalsIdx = 0);
-        std::optional<int> LuaLoadFile(StringView path, StringView scriptName, bool warnOnError = true, int globalsIdx = 0);
+        std::optional<int> LuaLoadBuiltinFile(lua_State* L, StringView fileName, bool warnOnError = true, int globalsIdx = 0);
+        std::optional<int> LuaLoadFile(lua_State* L, StringView path, StringView scriptName, bool warnOnError = true, int globalsIdx = 0);
 
         inline std::unordered_map<FixedString, ExtensionModConfig> const& GetConfigs() const
         {

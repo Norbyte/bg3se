@@ -20,9 +20,9 @@ UserReturn Include(lua_State* L, std::optional<StringView> modGuid, StringView f
 
     std::optional<int> nret;
     if (modGuid) {
-        nret = ExtensionStateBase::FromLua(L).LuaLoadModScript(*modGuid, fileName, true, replaceGlobals ? 3 : 0);
+        nret = ExtensionStateBase::FromLua(L).LuaLoadModScript(L, *modGuid, fileName, true, replaceGlobals ? 3 : 0);
     } else {
-        nret = ExtensionStateBase::FromLua(L).LuaLoadFile(fileName, "", true, replaceGlobals ? 3 : 0);
+        nret = ExtensionStateBase::FromLua(L).LuaLoadFile(L, fileName, "", true, replaceGlobals ? 3 : 0);
     }
 
     if (replaceGlobals) {

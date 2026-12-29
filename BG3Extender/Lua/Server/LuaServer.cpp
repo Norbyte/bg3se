@@ -125,9 +125,9 @@ namespace bg3se::esv::lua
 
         library_.Register(L);
 
-        GetExtensionState().LuaLoadBuiltinFile("ServerStartup.lua");
+        GetExtensionState().LuaLoadBuiltinFile(L, "ServerStartup.lua");
         // Ext is not writeable after loading SandboxStartup!
-        GetExtensionState().LuaLoadBuiltinFile("SandboxStartup.lua");
+        GetExtensionState().LuaLoadBuiltinFile(L, "SandboxStartup.lua");
 
         auto debugger = gExtender->GetLuaDebugger();
         if (debugger) {
@@ -170,7 +170,7 @@ namespace bg3se::esv::lua
     void ServerState::StoryFunctionMappingsUpdated()
     {
         auto helpers = library_.GenerateOsiHelpers();
-        LoadScript(helpers, "bootstrapper");
+        LoadScript(L, helpers, "bootstrapper");
     }
 }
 

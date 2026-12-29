@@ -611,7 +611,7 @@ void State::OpenLibs()
 #endif
 }
 
-std::optional<int> State::LoadScript(StringView script, StringView name, int globalsIdx)
+std::optional<int> State::LoadScript(lua_State* L, StringView script, StringView name, int globalsIdx)
 {
     int top = lua_gettop(L);
 
@@ -631,8 +631,8 @@ std::optional<int> State::LoadScript(StringView script, StringView name, int glo
 #endif
 
     /* Ask Lua to run our little script */
-    LifetimeStackPin _(L, lifetimeStack_);
-    ProfilerStackGuard _p(this);
+    LifetimeStackPin _(L);
+    ProfilerStackGuard _p(FromLua(L));
     status = CallWithTraceback(L, 0, LUA_MULTRET);
     if (status != LUA_OK) {
         LuaError("Failed to execute script: " << bg3se::lua::ErrorString(L));

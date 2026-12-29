@@ -336,7 +336,8 @@ namespace bg3se::lua
             return DispatchEvent(evt, meta->LuaEventName, canPreventAction.value_or(meta->CanPreventAction), meta->Restrictions);
         }
 
-        std::optional<int> LoadScript(StringView script, StringView name, int globalsIdx = 0);
+        // Return values of the script are left on the stack of L
+        static std::optional<int> LoadScript(lua_State* L, StringView script, StringView name, int globalsIdx = 0);
 
     protected:
         LuaStateWrapper L;
