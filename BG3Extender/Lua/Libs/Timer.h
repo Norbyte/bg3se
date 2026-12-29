@@ -64,9 +64,9 @@ public:
     };
 
     TimerManager(State& state, DeferredLuaDelegateQueue& queue, uint64_t handleFlags);
-    TimerHandle Add(float delta, Ref callback, float repeat = .0f);
+    TimerHandle Add(float delta, LuaDelegate<void(TimerHandle)>&& callback, float repeat = .0f);
     TimerHandle AddPersistent(float delta, FixedString const& callback, StringView argsJson, float repeat = .0f);
-    void RegisterPersistentCallback(FixedString const& name, Ref callback);
+    void RegisterPersistentCallback(FixedString const& name, LuaDelegate<void(RegistryEntry, TimerHandle)>&& callback);
     bool Pause(TimerHandle handle);
     bool Resume(TimerHandle handle);
     bool IsPaused(TimerHandle handle);
