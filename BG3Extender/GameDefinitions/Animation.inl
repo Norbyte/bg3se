@@ -84,7 +84,7 @@ void GenomeVariant::Release()
 {
     if (Type) {
         if (Type->Destroy) {
-            Type->Destroy(&Value);
+            Type->Destroy(Type->Size <= sizeof(Value) ? &Value : Value);
         }
         if (Type->Size > sizeof(Value)) {
             GameFree(Value);
