@@ -1,6 +1,8 @@
 #pragma once
 
 #include <CoreLib/Base/BaseArray.h>
+#include <limits>
+#include <stdexcept>
 
 BEGIN_SE()
 
@@ -177,13 +179,17 @@ struct CompactSet
         Size = 0;
     }
 
+    static constexpr TSize MaxSize = (std::numeric_limits<TSize>::max)();
+
     TSize CapacityIncrement() const
     {
-        if (Capacity > 0) {
-            return 2 * Capacity;
-        } else {
-            return 1;
+        if (Capacity == MaxSize) {
+            throw std::length_error("CompactSet capacity exceeded");
         }
+
+        // MiniCompactSet stores capacity in one byte. Clamp before narrowing.
+        if (Capacity == 0) return 1;
+        return Capacity > MaxSize / 2 ? MaxSize : static_cast<TSize>(2 * Capacity);
     }
 
     void push_back(T const& value)

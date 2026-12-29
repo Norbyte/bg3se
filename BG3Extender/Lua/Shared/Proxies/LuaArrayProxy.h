@@ -83,6 +83,12 @@ public:
                 }
                 return true;
             } else if (arrayIndex == size + 1) {
+                if constexpr (std::is_same_v<TContainer, MiniCompactSet<T>>) {
+                    if (lua_type(L, luaIndex) == LUA_TNIL) return true;
+                    if (size >= TContainer::MaxSize) {
+                        luaL_error(L, "MiniCompactSet cannot contain more than %d elements", int(TContainer::MaxSize));
+                    }
+                }
                 obj->push_back(get<T>(L, luaIndex));
                 return true;
             } else {

@@ -152,7 +152,34 @@ PropertyOperationResult UnserializeArrayFromUserdata(lua_State* L, int index, Tr
 template <class TK>
 PropertyOperationResult UnserializeArrayFromTable(lua_State* L, int index, MiniCompactSet<TK>* obj)
 {
-    return UnserializeArrayFromTableGeneric<TK>(L, index, obj);
+    if constexpr (std::is_pointer_v<TK> || !std::is_default_constructible_v<TK>) {
+        return PropertyOperationResult::UnsupportedType;
+    } else {
+        StackCheck _(L);
+        luaL_checktype(L, index, LUA_TTABLE);
+
+        // Count actual entries, including sparse keys, before replacing the destination.
+        Array<TK> values;
+        for (auto idx : iterate(L, index)) {
+            if (values.size() >= MiniCompactSet<TK>::MaxSize) {
+                luaL_error(L, "MiniCompactSet cannot contain more than %d elements", int(MiniCompactSet<TK>::MaxSize));
+            }
+
+            TK value{};
+            auto result = Unserialize(L, idx, &value);
+            if (result != PropertyOperationResult::Success) {
+                lua_pop(L, 2); // Key and value left by lua_next.
+                return result;
+            }
+            values.push_back(std::move(value));
+        }
+
+        obj->clear();
+        for (auto& value : values) {
+            obj->push_back(std::move(value));
+        }
+        return PropertyOperationResult::Success;
+    }
 }
 
 template <class TK>
@@ -162,8 +189,10 @@ PropertyOperationResult UnserializeArrayFromUserdata(lua_State* L, int index, Mi
         return PropertyOperationResult::UnsupportedType;
     } else {
         StackCheck _(L);
-        auto arr = ArrayProxyMetatable::Get<DynamicArrayProxyImpl<MiniCompactSet<TK>, TK, 8>>(L, index);
-        *obj = *arr;
+        auto arr = ArrayProxyMetatable::Get<DynamicArrayProxyImpl<MiniCompactSet<TK>, TK, 9>>(L, index);
+        if (obj != arr) {
+            *obj = *arr;
+        }
         return PropertyOperationResult::Success;
     }
 }
