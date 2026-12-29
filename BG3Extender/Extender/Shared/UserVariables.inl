@@ -349,11 +349,17 @@ void UserVariableSyncWriter::AppendToSyncMessage(Guid const& entity, FixedString
 
 void UserVariableSyncWriter::FlushSyncQueue(Array<SyncRequest>& queue)
 {
-    if (!MakeSyncMessage()) return;
-
     for (auto const& req : queue) {
         auto value = vars_->Get(req.Entity, req.Variable);
         if (value && value->Dirty) {
+            // A prototype may have changed since this key was queued.
+            auto proto = vars_->GetPrototype(req.Entity, req.Variable);
+            if (!proto || !proto->NeedsSyncFor(contextType_)) {
+                value->Dirty = false;
+                continue;
+            }
+
+            if (!MakeSyncMessage()) return;
             USER_VAR_DBG("Flush sync var %s/%s", req.Entity.ToString().c_str(), req.Variable.GetString());
             AppendToSyncMessage(req.Entity, req.Variable, *value);
             value->Dirty = false;
@@ -1273,6 +1279,7 @@ void CachedUserVariableManager::MoveToGlobal(lua_State* L, EntityHandle entity, 
 
     auto userVar = var.ToUserVariable(L);
     if (!userVar) {
+        if (!proto.Has(UserVariableFlags::DontCache)) Invalidate(entity, key);
         ERR("User variable '%s' of entity %s can't be saved; keeping its last valid value", key.GetString(), uuid.ToString().c_str());
         return;
     }
@@ -1330,6 +1337,7 @@ void CachedUserVariableManager::Flush()
                     userVar->Dirty = true;
                     global_.Set(entityGuid, req.Variable, req.Proto, std::move(*userVar));
                 } else {
+                    Invalidate(req.Entity, req.Variable);
                     ERR("User variable '%s' of entity %s can't be saved; keeping its last valid value", req.Variable.GetString(), entityGuid.ToString().c_str());
                 }
             }
@@ -1495,6 +1503,7 @@ void CachedModVariableManager::MoveToGlobal(lua_State* L, uint32_t modIndex, Fix
     auto modUuid = ModIndexToGuid(modIndex);
     auto userVar = var.ToUserVariable(L);
     if (!userVar) {
+        if (!proto.Has(UserVariableFlags::DontCache)) Invalidate(modIndex, key);
         ERR("Variable '%s' of mod %s can't be saved; keeping its last valid value", key.GetString(), modUuid.ToString().c_str());
         return;
     }
@@ -1552,6 +1561,7 @@ void CachedModVariableManager::Flush()
                     userVar->Dirty = true;
                     global_.Set(modUuid, req.Variable, req.Proto, std::move(*userVar));
                 } else {
+                    Invalidate(req.ModIndex, req.Variable);
                     ERR("Variable '%s' of mod %s can't be saved; keeping its last valid value", req.Variable.GetString(), modUuid.ToString().c_str());
                 }
             }
