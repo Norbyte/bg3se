@@ -27,9 +27,11 @@ function Logger:Log(moduleUuid, level, topic, ...)
             Level = level,
             Message = {...}
         }
-        Ext.Events.Log:Throw(evt)
-        prevented = evt.ActionPrevented
+        local event = Ext.Events.Log
+        local ok, err = pcall(event.Throw, event, evt)
         self.DispatchingLogEvent = false
+        if not ok then error(err, 0) end
+        prevented = evt.ActionPrevented
     end
 
     if not prevented then
@@ -82,18 +84,15 @@ function Logger:CreateLogModule(moduleUuid)
 end
 
 function Logger:SetLogLevel(level)
-    local enable = false
-    for i,llevel in ipairs(LogLevels) do
-        if level == llevel then
-            enable = true
+    for threshold, name in ipairs(LogLevels) do
+        if level == name then
+            for i, key in ipairs(LogLevels) do
+                self.EnabledLogLevels[key] = i >= threshold
+            end
+            return
         end
-
-        self.EnabledLogLevels[llevel] = enable
     end
-
-    if not enable then
-        error("Unknown log level: " .. level)
-    end
+    error("Unknown log level: " .. tostring(level))
 end
 
 function Logger:CreateUtilsCompatModule(ext, baseExt)

@@ -2,8 +2,9 @@
 local Profiler = {}
 
 function Profiler:ShouldLikelyReport(time)
-    -- Base error threshold is assumed to be the smallest, so we don't check the others
-    return Ext.Config.PerfMessagesEnabled and time >= Ext.Config.ProfilerCallbackErrorThreshold
+    -- Either threshold may be lower. Check the game state only in ShouldReport.
+    return Ext.Config.PerfMessagesEnabled and (time >= Ext.Config.ProfilerCallbackErrorThreshold
+        or time >= Ext.Config.ProfilerLoadCallbackErrorThreshold)
 end
 
 function Profiler:ShouldReport(time)
@@ -30,17 +31,20 @@ function Profiler:AddUtilsHelpers(utils)
     if Ext.Config.ProfilerEnabled then
         local profBegin = Ext.Utils.ProfileBegin
         local profEnd = Ext.Utils.ProfileEnd
+        -- Close the scope even on failure. Keep the error object and exact
+        -- result count, including zero returns and trailing nils.
+        local function finish(ok, ...)
+            profEnd()
+            if not ok then error((...), 0) end
+            return ...
+        end
         utils.Profile = function (fun, ...)
             profBegin(fun)
-            local ret = fun(...)
-            profEnd()
-            return ret
+            return finish(pcall(fun, ...))
         end
         utils.ProfileNamed = function (msg, fun, ...)
             profBegin(msg)
-            local ret = fun(...)
-            profEnd()
-            return ret
+            return finish(pcall(fun, ...))
         end
     else
         utils.Profile = function (fun, ...)
