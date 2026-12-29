@@ -6,6 +6,12 @@
 #include <imgui.h>
 #include <backends/imgui_impl_sdl2.h>
 #include <detours.h>
+#include <SDL_syswm.h>
+#include <imm.h>
+#include <algorithm>
+#include <cmath>
+
+#pragma comment(lib, "imm32.lib")
 
 BEGIN_SE()
 
@@ -20,6 +26,9 @@ SDLManager::~SDLManager()
 
 void SDLManager::EnableHooks()
 {
+    // Must be set before SDL_CreateWindow / first IME_Init so SDL lets the OS display candidate UI
+    SDL_SetHint(SDL_HINT_IME_SHOW_UI, "1");
+
     DetourTransactionBegin();
     DetourUpdateThread(GetCurrentThread());
     CreateWindowHook_.Wrap(ResolveFunctionTrampoline(&SDL_CreateWindow));
@@ -60,6 +69,11 @@ void SDLManager::DestroyUI()
     if (!enableUI_) return;
 
     enableUI_ = false;
+    {
+        std::lock_guard _(imeMutex_);
+        pendingIme_ = {};
+    }
+    wasWantTextInput_ = false;
     ImGui_ImplSDL2_Shutdown();
 }
 
@@ -74,12 +88,104 @@ void SDLManager::InjectEvent(SDL_Event const& evt)
     injectedEvents_.push_back(evt);
 }
 
+void SDLManager::SetImeData(bool wantVisible, float inputPosX, float inputPosY, float inputLineHeight, float displaySizeX, float displaySizeY)
+{
+    if (!enableUI_) return;
+
+    std::lock_guard _(imeMutex_);
+    pendingIme_.Dirty = wantVisible;
+    pendingIme_.WantVisible = wantVisible;
+    pendingIme_.InputPosX = inputPosX;
+    pendingIme_.InputPosY = inputPosY;
+    pendingIme_.InputLineHeight = inputLineHeight;
+    pendingIme_.DisplaySizeX = displaySizeX;
+    pendingIme_.DisplaySizeY = displaySizeY;
+}
+
+void SDLManager::ApplyImePositionOnWindowThread()
+{
+    bool wantTextInput = ImGui::GetIO().WantTextInput;
+    if (wantTextInput && !wasWantTextInput_) {
+        // Call unconditionally on transition: SDL 2.30.6 may report active before any window is bound
+        SDL_StartTextInput();
+    }
+    wasWantTextInput_ = wantTextInput;
+
+    PendingImeData ime;
+    {
+        std::lock_guard _(imeMutex_);
+        if (!pendingIme_.Dirty) return;
+        ime = pendingIme_;
+        pendingIme_.Dirty = false;
+    }
+
+    if (!ime.WantVisible || window_ == nullptr) return;
+
+    if (hwnd_ == nullptr) {
+        SDL_SysWMinfo wmInfo;
+        SDL_VERSION(&wmInfo.version);
+        if (SDL_GetWindowWMInfo(window_, &wmInfo) && wmInfo.subsystem == SDL_SYSWM_WINDOWS) {
+            hwnd_ = wmInfo.info.win.window;
+        }
+    }
+
+    if (hwnd_ == nullptr || !::IsWindow(hwnd_)) return;
+    if (ime.DisplaySizeX <= 0.0f || ime.DisplaySizeY <= 0.0f) return;
+    if (!std::isfinite(ime.InputPosX) || !std::isfinite(ime.InputPosY) || !std::isfinite(ime.InputLineHeight)) return;
+
+    RECT rc{};
+    if (!::GetClientRect(hwnd_, &rc)) return;
+
+    LONG clientW = rc.right - rc.left;
+    LONG clientH = rc.bottom - rc.top;
+    if (clientW <= 0 || clientH <= 0) return;
+
+    float sx = static_cast<float>(clientW) / ime.DisplaySizeX;
+    float sy = static_cast<float>(clientH) / ime.DisplaySizeY;
+    LONG x = std::clamp(static_cast<LONG>(ime.InputPosX * sx), 0L, clientW - 1);
+    LONG y = std::clamp(static_cast<LONG>(ime.InputPosY * sy), 0L, clientH - 1);
+    LONG lineH = std::max(1L, static_cast<LONG>(ime.InputLineHeight * sy));
+    LONG yBottom = std::clamp(y + lineH, 0L, clientH - 1);
+
+    if (HIMC himc = ::ImmGetContext(hwnd_)) {
+        COMPOSITIONFORM cf{};
+        cf.dwStyle = CFS_FORCE_POSITION;
+        cf.ptCurrentPos.x = x;
+        cf.ptCurrentPos.y = y;
+        ::ImmSetCompositionWindow(himc, &cf);
+
+        CANDIDATEFORM cand{};
+        cand.dwIndex = 0;
+        cand.dwStyle = CFS_CANDIDATEPOS;
+        cand.ptCurrentPos.x = x;
+        cand.ptCurrentPos.y = yBottom;
+        ::ImmSetCandidateWindow(himc, &cand);
+
+        ::ImmReleaseContext(hwnd_, himc);
+    }
+
+    SDL_Rect rect;
+    rect.x = static_cast<int>(x);
+    rect.y = static_cast<int>(y);
+    rect.w = 1;
+    rect.h = static_cast<int>(lineH);
+    SDL_SetTextInputRect(&rect);
+}
+
 void SDLManager::SDLCreateWindowHooked(const char* title,
     int x, int y, int w,
     int h, uint32_t flags,
     SDL_Window* window)
 {
     window_ = window;
+    hwnd_ = nullptr;
+    if (window_ != nullptr) {
+        SDL_SysWMinfo wmInfo;
+        SDL_VERSION(&wmInfo.version);
+        if (SDL_GetWindowWMInfo(window_, &wmInfo) && wmInfo.subsystem == SDL_SYSWM_WINDOWS) {
+            hwnd_ = wmInfo.info.win.window;
+        }
+    }
 }
 
 int SDLManager::SDLPollEventHooked(SDLPollEventProc* wrapped, SDL_Event* event)
@@ -125,6 +231,10 @@ int SDLManager::SDLPollEventInternal(SDL_Event* event, int result)
             && (event->type == SDL_MOUSEMOTION || event->type == SDL_MOUSEBUTTONDOWN || event->type == SDL_MOUSEBUTTONUP || event->type == SDL_MOUSEWHEEL)) {
             result = 0;
         }
+    }
+
+    if (enableUI_) {
+        ApplyImePositionOnWindowThread();
     }
 
     if (result == 1 && gExtender->GetClient().HasExtensionState()) {
