@@ -83,6 +83,7 @@ class UserVariableInterface
 {
 public:
     virtual UserVariable* Get(Guid const& entity, FixedString const& key) = 0;
+    virtual UserVariablePrototype const* GetPrototype(Guid const& entity, FixedString const& key) const = 0;
 };
 
 enum class UserVarClass
@@ -160,6 +161,10 @@ public:
     EntityVariables* Set(Guid const& entity, FixedString const& key, UserVariablePrototype const& proto, UserVariable&& value);
     void MarkDirty(Guid const& entity, FixedString const& key, UserVariable& value);
     UserVariablePrototype const* GetPrototype(FixedString const& key) const;
+    UserVariablePrototype const* GetPrototype(Guid const&, FixedString const& key) const override
+    {
+        return GetPrototype(key);
+    }
     void RegisterPrototype(FixedString const& key, UserVariablePrototype const& proto);
 
     void BindCache(lua::CachedUserVariableManager* cache);
@@ -225,7 +230,7 @@ public:
     HashMap<Guid, ModVariableMap>& GetAll();
     ModVariableMap* GetMod(Guid const& modUuid);
     ModVariableMap* GetOrCreateMod(Guid const& modUuid);
-    UserVariablePrototype const* GetPrototype(Guid const& modUuid, FixedString const& key) const;
+    UserVariablePrototype const* GetPrototype(Guid const& modUuid, FixedString const& key) const override;
     void RegisterPrototype(Guid const& modUuid, FixedString const& key, UserVariablePrototype const& proto);
     ModVariableMap* Set(Guid const& modUuid, FixedString const& key, UserVariablePrototype const& proto, UserVariable&& value);
     void Set(ModVariableMap& mod, FixedString const& key, UserVariablePrototype const& proto, UserVariable&& value);
