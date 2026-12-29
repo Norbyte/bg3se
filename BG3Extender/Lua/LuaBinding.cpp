@@ -492,10 +492,10 @@ ProfilerStackGuard::~ProfilerStackGuard()
 }
 #endif
 
-VMCallEntry::VMCallEntry(State* state, int stackDelta)
-    : check_(state->GetState(), stackDelta),
-    lifetime_(state->GetState(), state->GetStack()),
-    profiler_(state)
+VMCallEntry::VMCallEntry(lua_State* L, int stackDelta)
+    : check_(L, stackDelta),
+    lifetime_(L),
+    profiler_(State::FromLua(L))
 {}
 
 VMCallEntry::~VMCallEntry()

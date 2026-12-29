@@ -103,7 +103,8 @@ namespace bg3se::lua
     class VMCallEntry
     {
     public:
-        inline VMCallEntry(State* state, int stackDelta = 0);
+        // L must be the state that the call is performed on (i.e. the coroutine, if called from one)
+        explicit VMCallEntry(lua_State* L, int stackDelta = 0);
         ~VMCallEntry();
 
     private:
@@ -294,7 +295,7 @@ namespace bg3se::lua
         template <class... Ret, class... Args>
         bool CallExtRet(char const * func, RestrictionFlag restrictions, std::tuple<Ret...>& ret, Args... args)
         {
-            VMCallEntry _(this);
+            VMCallEntry _(L);
             auto lifetime = lifetimeStack_.GetCurrent();
             PushInternalFunction(L, func);
             (push(L, args, lifetime), ...);
@@ -304,7 +305,7 @@ namespace bg3se::lua
         template <class... Args>
         bool CallExt(char const * func, RestrictionFlag restrictions, Args... args)
         {
-            VMCallEntry _(this);
+            VMCallEntry _(L);
             auto lifetime = lifetimeStack_.GetCurrent();
             PushInternalFunction(L, func);
             (push(L, args, lifetime), ...);
@@ -329,7 +330,7 @@ namespace bg3se::lua
             static_assert(std::is_base_of_v<EventBase, TEventParams>, "Event object must be a descendant of EventBase");
             auto meta = gEventRegistry.Get(eventId);
 
-            VMCallEntry _(this);
+            VMCallEntry _(L);
             PushInternalFunction(L, "_ThrowEvent");
             MakeObjectRef(L, &evt);
             return DispatchEvent(evt, meta->LuaEventName, canPreventAction.value_or(meta->CanPreventAction), meta->Restrictions);

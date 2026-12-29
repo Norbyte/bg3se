@@ -140,7 +140,7 @@ void ReportSlowFunction(lua_State* L, char const* func, uint64_t time, Ref const
 bool ProtectedFunctionCallerBase::ProtectedCall(lua_State* L, lua_CFunction fun, char const* funcDescription)
 {
     EnterVMCheck(L);
-    VMCallEntry _(State::FromLua(L));
+    VMCallEntry _(L);
     PerfTimer timer;
     auto ret = CallUserFunction(L, fun);
     if (ret != LUA_OK) {
@@ -171,7 +171,7 @@ int TracebackHandler(lua_State* L);
 
 bool ProtectedCallC(lua_State* L, lua_CFunction fun, void* context, void* context2, char const* funcDescription, char const*& error)
 {
-    VMCallEntry _(State::FromLua(L));
+    VMCallEntry _(L);
 
     lua_pushcfunction(L, &TracebackHandler);
     int tracebackHandlerIdx = lua_gettop(L);

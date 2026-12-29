@@ -94,8 +94,8 @@ public:
     template <class TArg>
     void Call(char const* mod, char const* func, std::vector<TArg> const & args)
     {
-        VMCallEntry _(this);
         auto L = GetState();
+        VMCallEntry _(L);
         lua_checkstack(L, (int)args.size() + 2);
         auto stackSize = lua_gettop(L);
 

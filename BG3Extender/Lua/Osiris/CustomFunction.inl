@@ -16,9 +16,9 @@ bool CustomLuaCall::Call(OsiArgumentDesc const & params)
         return false;
     }
 
-    VMCallEntry _(&*lua);
-
     auto L = lua->GetState();
+    VMCallEntry _(L);
+
     lua_checkstack(L, params.Count() + 2);
     handler_.Push(L);
 
@@ -73,9 +73,9 @@ bool ServerState::Query(char const* mod, char const* name, RegistryEntry * func,
 bool ServerState::QueryInternal(char const* mod, char const* name, RegistryEntry * func,
     std::vector<CustomFunctionParam> const & signature, OsiArgumentDesc & params)
 {
-    VMCallEntry _(this);
-
     auto L = GetState();
+    VMCallEntry _(L);
+
     lua_checkstack(L, params.Count() + 2);
     auto stackSize = lua_gettop(L);
     if (func) {
