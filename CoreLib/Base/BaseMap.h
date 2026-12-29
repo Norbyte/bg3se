@@ -5,7 +5,6 @@
 BEGIN_SE()
 
 unsigned int GetNearestMultiHashMapPrime(unsigned int num);
-unsigned int GetNearestSmallMultiHashMapPrime(unsigned int num);
 
 template <class T>
 inline uint64_t SparseHashMapHash(T const& v);
@@ -53,37 +52,6 @@ inline uint64_t HashMapHash<glm::ivec4>(glm::ivec4 const& v)
 {
     return (uint64_t)(v.x ^ v.y ^ v.z ^ v.w);
 }
-
-template <class T>
-uint32_t GetHashSizeFor(std::span<T const> const& vals, uint32_t maxCollisions)
-{
-    uint32_t hsize = (uint32_t)vals.size() + 1;
-    uint32_t collisions{ 0 };
-    uint32_t numBuckets{ 0 };
-    for (;;) {
-        numBuckets = GetNearestSmallMultiHashMapPrime(hsize + 1);
-
-        collisions = 0;
-
-        BitSet<> buckets;
-        buckets.EnsureSize(numBuckets);
-        for (auto const& k : vals) {
-            auto hash = (uint32_t)HashMapHash(k) % numBuckets;
-            if (buckets[hash]) {
-                collisions++;
-            }
-
-            buckets.Set(hash);
-        }
-
-        if (collisions <= maxCollisions) {
-            return numBuckets;
-        }
-
-        hsize = numBuckets + 1;
-    }
-}
-
 
 template <class T>
 class HashSet
@@ -704,10 +672,20 @@ struct VirtualHashMap : public HashMap<TKey, TValue>
     virtual inline void Dummy() {}
 };
 
+// Immutable hash map optimized for lookup speed.
+// Uses multiplicative hashing with a power-of-two bucket count, as this needs no division during lookup.
+// (This is not a game structure, so the hashing doesn't need to match the game.)
 template <class TK, class TV>
 class StaticHashMap
 {
 public:
+    // Max number of keys that are allowed to end up outside of their primary bucket
+    static constexpr uint32_t MaxCollisions = 2;
+    // Number of multipliers to try before increasing the bucket count
+    static constexpr uint32_t MaxMultipliers = 8;
+    // Bucket count (log2) where we stop growing the table regardless of the number of collisions
+    static constexpr uint32_t MaxHashBits = 20;
+
     struct Entry
     {
         TK Key{};
@@ -727,31 +705,15 @@ public:
 
     void Build(Array<TK> const& keys, Array<TV> const& values)
     {
-        auto hashSize = GetHashSizeFor(std::span<TK const>(keys.data(), keys.data() + keys.size()), 2);
-        Build(hashSize, keys, values);
-    }
+        auto collisions = ChooseHashFunction(keys);
+        auto hashSize = 1u << (64 - HashShift);
 
-    void Build(uint32_t hashSize, Array<TK> const& keys, Array<TV> const& values)
-    {
-        uint32_t collisions = 0;
-        BitSet<> buckets;
-        buckets.EnsureSize(hashSize);
-        for (auto const& k : keys) {
-            auto hash = (uint32_t)(HashMapHash(k) % hashSize);
-            if (buckets[hash]) {
-                collisions++;
-            }
-
-            buckets.Set(hash);
-        }
-
-        Hash = GameAllocArray<Entry>(hashSize + collisions);
-        HashSize = hashSize;
         TotalSize = hashSize + collisions;
+        Hash = GameAllocArray<Entry>(TotalSize);
 
-        uint32_t nextCollision = HashSize;
+        uint32_t nextCollision = hashSize;
         for (uint32_t i = 0; i < keys.size(); i++) {
-            int32_t hash = HashMapHash(keys[i]) % HashSize;
+            int32_t hash = (int32_t)GetBucket(keys[i]);
             int32_t prev = -1;
             while (Hash[hash].Key != TK{}) {
                 prev = hash;
@@ -776,26 +738,69 @@ public:
 
     TV const& get(TK const& key) const
     {
-        if (HashSize == 0) return Tombstone;
+        if (!Hash) return Tombstone;
 
-        auto hash = (int32_t)(HashMapHash(key) % HashSize);
+        auto entry = &Hash[GetBucket(key)];
         for (;;) {
-            auto& k = Hash[hash];
-            if (k.Key == key) {
-                return k.Value;
+            if (entry->Key == key) {
+                return entry->Value;
             }
 
-            if (k.Next >= 0) {
-                hash = k.Next;
-            } else {
+            if (entry->Next < 0) {
                 return Tombstone;
+            }
+
+            entry = &Hash[entry->Next];
+        }
+    }
+
+private:
+    inline uint32_t GetBucket(TK const& key) const
+    {
+        // The upper bits of the product depend on every bit of the key
+        return (uint32_t)((HashMapHash(key) * HashMultiplier) >> HashShift);
+    }
+
+    // Finds the smallest table that has an acceptable number of collisions; returns the number of collisions
+    uint32_t ChooseHashFunction(Array<TK> const& keys)
+    {
+        uint32_t bits = 1;
+        while ((1u << bits) < keys.size()) bits++;
+
+        for (;; bits++) {
+            HashShift = 64 - bits;
+            for (uint32_t i = 0; i < MaxMultipliers; i++) {
+                // 2^64 / golden ratio; must be odd
+                HashMultiplier = 0x9E3779B97F4A7C15ull * (2 * i + 1);
+
+                auto collisions = CountCollisions(keys);
+                if (collisions <= MaxCollisions || bits >= MaxHashBits) {
+                    return collisions;
+                }
             }
         }
     }
 
-public:
+    uint32_t CountCollisions(Array<TK> const& keys) const
+    {
+        uint32_t collisions = 0;
+        BitSet<> buckets;
+        buckets.EnsureSize(1u << (64 - HashShift));
+        for (auto const& k : keys) {
+            auto hash = GetBucket(k);
+            if (buckets[hash]) {
+                collisions++;
+            }
+
+            buckets.Set(hash);
+        }
+
+        return collisions;
+    }
+
     Entry* Hash{ nullptr };
-    uint32_t HashSize{ 0 };
+    uint64_t HashMultiplier{ 0 };
+    uint32_t HashShift{ 0 };
     uint32_t TotalSize{ 0 };
     TV Tombstone;
 };
