@@ -65,12 +65,12 @@ TimerManager::TimerManager(State& state, lua::DeferredLuaDelegateQueue& queue, u
     : state_(state), eventQueue_(queue), handleFlags_(handleFlags)
 {}
 
-TimerHandle TimerManager::Add(float delta, Ref callback, float repeat)
+TimerHandle TimerManager::Add(float delta, LuaDelegate<void(TimerHandle)>&& callback, float repeat)
 {
     uint32_t id;
     auto timer = ephemeralTimers_.Add(id);
     timer->Start(lastUpdate_ + delta, repeat);
-    timer->Callback = LuaDelegate<void(TimerHandle)>(state_.GetState(), callback);
+    timer->Callback = std::move(callback);
     timer->Handle = TimerHandle{ (uint64_t)id | handleFlags_ };
 
     QueueTimer(*timer);
@@ -105,9 +105,9 @@ TimerHandle TimerManager::RestorePersistent(PersistentTimer const& t)
     return timer->Handle;
 }
 
-void TimerManager::RegisterPersistentCallback(FixedString const& name, Ref callback)
+void TimerManager::RegisterPersistentCallback(FixedString const& name, LuaDelegate<void(RegistryEntry, TimerHandle)>&& callback)
 {
-    persistentCallbacks_.set(name, LuaDelegate<void(RegistryEntry, TimerHandle)>(state_.GetState(), callback));
+    persistentCallbacks_.set(name, std::move(callback));
 }
 
 TimerManager::BaseTimer* TimerManager::Find(TimerHandle handle)
@@ -361,7 +361,7 @@ TimerHandle WaitFor(lua_State* L, float delay, Ref callback, std::optional<float
         *repeat = .0f;
     }
 
-    return state->GetTimers().GameTimer().Add(delay / 1000.0f, callback, repeat ? (*repeat / 1000.0f) : 0.0f);
+    return state->GetTimers().GameTimer().Add(delay / 1000.0f, { L, callback }, repeat ? (*repeat / 1000.0f) : 0.0f);
 }
 
 TimerHandle WaitForPersistent(lua_State* L, float delay, FixedString callback, Ref args, std::optional<float> repeat)
@@ -405,12 +405,12 @@ TimerHandle WaitForRealtime(lua_State* L, float delay, Ref callback, std::option
         *repeat = .0f;
     }
 
-    return state->GetTimers().RealtimeTimer().Add(delay / 1000.0f, callback, repeat ? (*repeat / 1000.0f) : 0.0f);
+    return state->GetTimers().RealtimeTimer().Add(delay / 1000.0f, { L, callback }, repeat ? (*repeat / 1000.0f) : 0.0f);
 }
 
 void RegisterPersistentHandler(lua_State* L, FixedString name, Ref callback)
 {
-    return State::FromLua(L)->GetTimers().GameTimer().RegisterPersistentCallback(name, callback);
+    return State::FromLua(L)->GetTimers().GameTimer().RegisterPersistentCallback(name, { L, callback });
 }
 
 bool Pause(lua_State* L, TimerHandle handle)
