@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include <intrin.h>
 #include <CoreLib/SymbolMapper.h>
 #include <string>
 #include <functional>
@@ -150,34 +151,29 @@ void Pattern::ScanPrefix1(uint8_t const * start, uint8_t const * end, std::funct
 
 void Pattern::ScanPrefix2(uint8_t const * start, uint8_t const * end, std::function<ScanAction (uint8_t const *)> callback) const
 {
-    uint16_t initial = pattern_[0].pattern
-        | (pattern_[1].pattern << 8);
+    // Tests 16 candidate positions at a time for the first two bytes. `end` is the last position where
+    // the whole pattern fits plus one, so reading one byte past a position in the range is safe.
+    auto const first = _mm_set1_epi8((char)pattern_[0].pattern);
+    auto const second = _mm_set1_epi8((char)pattern_[1].pattern);
 
-    for (auto p = start; p < end; p++) {
-        if (*reinterpret_cast<uint16_t const *>(p) == initial) {
-            if (MatchPattern(p)) {
-                auto action = callback(p);
+    auto p = start;
+    for (; end - p >= 16; p += 16) {
+        auto const at = _mm_loadu_si128(reinterpret_cast<__m128i const *>(p));
+        auto const next = _mm_loadu_si128(reinterpret_cast<__m128i const *>(p + 1));
+        unsigned long candidates = (unsigned long)_mm_movemask_epi8(
+            _mm_and_si128(_mm_cmpeq_epi8(at, first), _mm_cmpeq_epi8(next, second)));
+
+        unsigned long index;
+        while (_BitScanForward(&index, candidates)) {
+            candidates &= candidates - 1;
+            if (MatchPattern(p + index)) {
+                auto action = callback(p + index);
                 if (action == ScanAction::Finish) return;
             }
         }
     }
-}
 
-void Pattern::ScanPrefix4(uint8_t const * start, uint8_t const * end, std::function<ScanAction (uint8_t const *)> callback) const
-{
-    uint32_t initial = pattern_[0].pattern
-        | (pattern_[1].pattern << 8)
-        | (pattern_[2].pattern << 16)
-        | (pattern_[3].pattern << 24);
-
-    for (auto p = start; p < end; p++) {
-        if (*reinterpret_cast<uint32_t const *>(p) == initial) {
-            if (MatchPattern(p)) {
-                auto action = callback(p);
-                if (action == ScanAction::Finish) return;
-            }
-        }
-    }
+    ScanPrefix1(p, end, callback);
 }
 
 void Pattern::Scan(uint8_t const * start, size_t length, std::function<ScanAction (uint8_t const *)> callback) const
@@ -195,9 +191,7 @@ void Pattern::Scan(uint8_t const * start, size_t length, std::function<ScanActio
     }
 
     auto end = start + (length - pattern_.size()) + 1;
-    if (prefixLength >= 4) {
-        ScanPrefix4(start, end, callback);
-    } else if (prefixLength >= 2) {
+    if (prefixLength >= 2) {
         ScanPrefix2(start, end, callback);
     } else {
         ScanPrefix1(start, end, callback);
