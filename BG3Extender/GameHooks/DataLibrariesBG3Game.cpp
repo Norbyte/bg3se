@@ -222,6 +222,10 @@ namespace bg3se
         SYM_OFF(Noesis__Visual__PointFromScreen);
         SYM_OFF(Noesis__Visual__PointToScreen);
         SYM_OFF(Noesis__VisualTreeHelper__HitTest);
+        SYM_OFF(Noesis__BitmapSource__Create);
+
+        SYM_OFF(WebPGetFeaturesInternal);
+        SYM_OFF(WebPDecode);
 
         SYM_OFF(ui__DataContextProvider__ExecuteCommandQueues);
         SYM_OFF(ui__deferred__PredicatesManager__UpdateFromUI);

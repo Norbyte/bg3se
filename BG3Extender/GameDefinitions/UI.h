@@ -21,6 +21,7 @@
 #include <NsGui/VisualTreeHelper.h>
 #include <NsGui/UserControl.h>
 #include <NsGui/Uri.h>
+#include <NsGui/BitmapSource.h>
 
 BEGIN_BARE_NS(Noesis)
 
@@ -36,6 +37,34 @@ struct GridLengthHelper
 using LoadXamlProc = Ptr<BaseComponent>* (Ptr<BaseComponent>& ret, char const* path);
 using Visual__PointConversionProc = Point& (Visual const*, Point& rval, Point const& point);
 using Visual__TreeHelperHitTestProc = HitTestResult (Visual* visual, Point const& point);
+using BitmapSource__CreateProc = Ptr<BitmapSource> (int32_t width, int32_t height, float dpiX, float dpiY, uint8_t const* pixels, int32_t stride, BitmapSource::Format format);
+
+// WebPDecoderConfig of the libwebp build linked into the game
+struct WebPDecoderConfig
+{
+    static constexpr int ABIVersion = 0x209;
+    static constexpr int ModeRGBA = 1;
+    static constexpr int MaxSize = 4096;
+
+    int Width;
+    int Height;
+    int Features[8];
+    int OutputMode;
+    int OutputWidth;
+    int OutputHeight;
+    int OutputIsExternal;
+    uint8_t* OutputPixels;
+    int OutputStride;
+    size_t OutputSize;
+    uint8_t Unused[0xA0];
+};
+
+static_assert(offsetof(WebPDecoderConfig, OutputMode) == 0x28);
+static_assert(offsetof(WebPDecoderConfig, OutputSize) == 0x48);
+static_assert(sizeof(WebPDecoderConfig) == 0xF0);
+
+using WebPGetFeaturesProc = int (uint8_t const* data, size_t size, WebPDecoderConfig* features, int abiVersion);
+using WebPDecodeProc = int (uint8_t const* data, size_t size, WebPDecoderConfig* config);
 
 struct SymbolManagerInternals
 {

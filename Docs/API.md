@@ -1382,6 +1382,20 @@ Ext.UI.Defer(function ()
 end)
 ```
 
+#### Ext.UI.CreateBitmapWebP(data): BaseComponent
+
+Decodes the contents of a WebP file (a binary Lua string, e.g. a rendered `ClientCharacterIconResult.Icon`) to a Noesis `BitmapSource`. Returns `nil` if the data is not a valid still WebP image, or if it is larger than 4096x4096. Can only be called from `Ext.UI.Defer()`. The image is kept alive until the end of the frame; the UI keeps its own reference once it is assigned to a property.
+
+Example:
+```lua
+Ext.UI.Defer(function ()
+    local bitmap = Ext.UI.CreateBitmapWebP(data)
+    if bitmap then
+        brush.ImageSource = bitmap
+    end
+end)
+```
+
 ### UI input and world interaction
 
 UI is inherently client-side, therefore these APIs are client-side only.
