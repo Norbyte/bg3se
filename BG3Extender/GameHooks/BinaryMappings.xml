@@ -6,6 +6,15 @@
     <DllImport Module="Kernel32" Proc="FindClose" Symbol="Kernel_FindClose" />
 
     <Mapping Name="ls__GlobalAllocator" Critical="true">
+      48 83 c7 78 // add     rdi, 78h ; 'x'
+      48 83 c3 78 // add     rbx, 78h ; 'x'
+      49 3b fe // cmp     rdi, r14
+      0f 85 ?? ?? ?? ?? // jnz     loc_1405EF1C0
+      48 8b 1e // mov     rbx, [rsi]
+      e8 ?? ?? ?? ?? // call    ls__GlobalAllocator__Get
+      48 8b d3 // mov     rdx, rbx; a2
+      48 8b c8 // mov     rcx, rax; a1
+      e8 ?? ?? ?? ?? // call    ls__GlobalAllocator__Free
       4c 8b 74 24 68 // mov     r14, [rsp+48h+arg_18]
       4c 8b 6c 24 60 // mov     r13, [rsp+48h+arg_10]
       48 89 2e // mov     [rsi], rbp
@@ -41,6 +50,23 @@
       48 81 c1 00 c6 00 00 // add     rcx, 0C600h
       48 8d 54 24 20 // lea     rdx, [rsp+48h+var_28]
       @ref3 e8 ?? ?? ?? ?? // call    ls__GlobalStringTable__MainTable__DecRef
+      8b 44 24 58 // mov     eax, [rsp+48h+a1]
+      89 33 // mov     [rbx], esi
+      0f b6 4c 24 70 // movzx   ecx, [rsp+48h+arg_20]
+      88 4b 04 // mov     [rbx+4], cl
+      eb 07 // jmp     short loc_140F47C39
+      40 32 ff // xor     dil, dil
+      8b 44 24 58 // mov     eax, [rsp+48h+a1]
+      83 f8 ff // cmp     eax, 0FFFFFFFFh
+      74 1d // jz      short loc_140F47C5B
+      89 44 24 20 // mov     [rsp+48h+var_28], eax
+      48 8b 0d ?? ?? ?? ?? // mov     rcx, cs:ls__gGlobalStringTable
+      48 81 c1 00 c6 00 00 // add     rcx, 0C600h
+      48 8d 54 24 20 // lea     rdx, [rsp+48h+var_28]
+      e8 ?? ?? ?? ?? // call    ls__GlobalStringTable__MainTable__DecRef
+      90 // nop
+      40 0f b6 c7 // movzx   eax, dil
+      eb ?? // jmp     short loc_140F47C83
       <Target Type="Indirect" Offset="@ref1" Symbol="ls__FixedString__IncRef" />
       <Target Type="Indirect" Offset="@ref2" Symbol="ls__gGlobalStringTable" />
       <Target Type="Indirect" Offset="@ref3" Symbol="ls__GlobalStringTable__MainTable__DecRef" />
@@ -50,6 +76,7 @@
       @ref1 e8 ?? ?? ?? ?? // call    ls__ThreadRegistry__RequestThreadIndex
       48 63 c8 // movsxd  rcx, eax
       48 c1 e1 06 // shl     rcx, 6
+      49 8b 87 00 10 00 00 // mov     rax, [r15+1000h]
       <Target Type="Indirect" Offset="@ref1" Symbol="ls__ThreadRegistry__RequestThreadIndex" />
     </Mapping>
 
@@ -70,13 +97,15 @@
     </Mapping>
 
     <Mapping Name="ls::FixedString::GetString" Critical="true">
-      48 8d 54 24 40 // lea     rdx, [rsp+58h+var_18]; a2
-      48 8b d8 // mov     rbx, rax
+      48 8d 54 24 20 // lea     rdx, [rsp+38h+var_18]; a2
+      48 8b cf // mov     rcx, rdi; a1
       @ref1 e8 ?? ?? ?? ?? // call    ls__FixedString__ToString
-      0f 10 07 // movups  xmm0, xmmword ptr [rdi]
-      0f 11 05 ?? ?? ?? ?? // movups  cs:xmmword_145B17160, xmm0
-      0f 10 0b // movups  xmm1, xmmword ptr [rbx]
-      48 8b 5c 24 60 // mov     rbx, [rsp+58h+arg_0]
+      48 8b 08 // mov     rcx, [rax]; String
+      ff 15 ?? ?? ?? ?? // call    cs:__imp_atof
+      0f 57 d2 // xorps   xmm2, xmm2
+      f2 0f 5a d0 // cvtsd2ss xmm2, xmm0
+      0f 57 c9 // xorps   xmm1, xmm1
+      0f 2e d1 // ucomiss xmm2, xmm1
       <Target Type="Indirect" Offset="@ref1" Symbol="ls__FixedString__GetString" />
     </Mapping>
 
