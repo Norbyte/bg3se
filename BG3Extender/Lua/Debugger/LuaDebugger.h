@@ -10,6 +10,11 @@ namespace bg3se
     class ExtensionStateBase;
 }
 
+namespace bg3se::lua
+{
+    class State;
+}
+
 namespace bg3se::esv::lua
 {
     class ServerState;
@@ -116,6 +121,9 @@ namespace bg3se::lua::dbg
         bool requestPause_{ false };
         int pauseMaxStackDepth_{ -1 };
         int currentStackDepth_{ 0 };
+        // State (main state or coroutine) that triggered the current breakpoint; null if not paused.
+        // Only accessed from the server/client thread.
+        lua_State* pausedState_{ nullptr };
         // Trigger breakpoint on Lua errors
         bool breakOnError_{ false };
         // Trigger breakpoint on non-Lua error message if we're running Lua code
@@ -131,6 +139,7 @@ namespace bg3se::lua::dbg
         std::unique_ptr<BreakpointSet> newBreakpoints_;
 
         ExtensionStateBase& GetExtensionState();
+        lua_State* GetEvaluationState(State& lua) const;
         void SetupLuaBindings(lua_State* L);
         void CleanupLuaBindings(lua_State* L);
         void EnableDebugging(bool enabled);

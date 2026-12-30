@@ -635,12 +635,18 @@ namespace bg3se::lua::dbg
             pauseMaxStackDepth_ = -1;
         }
 
+        // Stack frame indices sent to the debugger refer to the stack of this state
+        auto previousPausedState = pausedState_;
+        pausedState_ = L;
+
         messageHandler_.SendBreakpointTriggered(context_, reason, L, msg);
 
         {
             std::unique_lock<std::mutex> lk(breakpointMutex_);
             breakpointCv_.wait(lk, [this]() { this->ExecuteQueuedActions(); return !this->isPaused_; });
         }
+
+        pausedState_ = previousPausedState;
 
         DBGMSG("Continuing from breakpoint.");
     }
@@ -884,6 +890,11 @@ namespace bg3se::lua::dbg
         }
     }
 
+    lua_State* ContextDebugger::GetEvaluationState(State& lua) const
+    {
+        return pausedState_ ? pausedState_ : lua.GetState();
+    }
+
     void ContextDebugger::ExecuteQueuedActions()
     {
         std::function<void()> func;
@@ -901,10 +912,10 @@ namespace bg3se::lua::dbg
             return ResultCode::EvalEngineNotReady;
         }
 
-        auto L = lua->GetState();
+        auto L = GetEvaluationState(*lua);
         DebugEvalGuard _G(*this);
         StackCheck _(L);
-        StaticLifetimeStackPin _LT(lua->GetState(), lua::LifetimeHandle{});
+        StaticLifetimeStackPin _LT(L, lua::LifetimeHandle{});
         lua::ProfilerStackGuard _p(&*lua);
 
         if (req.Expression == "reset") {
@@ -1151,15 +1162,15 @@ namespace bg3se::lua::dbg
             return ResultCode::EvalEngineNotReady;
         }
 
-        auto L = lua->GetState();
+        auto L = GetEvaluationState(*lua);
         DebugEvalGuard _G(*this);
         StackCheck _(L);
-        StaticLifetimeStackPin _LT(lua->GetState(), lua::LifetimeHandle{});
+        StaticLifetimeStackPin _LT(L, lua::LifetimeHandle{});
         lua::ProfilerStackGuard _p(&*lua);
 
         ContextDebuggerGetVarCtx ctx{ this, &req, ResultCode::Success };
         char const* error;
-        if (ProtectedRunC(lua->GetState(), &ContextDebuggerGetVar, &ctx, error)) {
+        if (ProtectedRunC(L, &ContextDebuggerGetVar, &ctx, error)) {
             return ctx.Result;
         } else {
             ctx.Request->Response->set_error_message(error);
