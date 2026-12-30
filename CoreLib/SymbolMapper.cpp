@@ -745,6 +745,43 @@ bool SymbolMapper::EvaluateSymbolCondition(SymbolMappings::Condition const & con
     }
 }
 
+bool SymbolMapper::EvaluateSymbolConditions(SymbolMappings::Mapping const& mapping, uint8_t const* match)
+{
+    for (auto const& condition : mapping.Conditions) {
+        if (!EvaluateSymbolCondition(condition, match)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+#if defined(_DEBUG)
+// Continues the search after the first match to detect patterns that aren't specific enough.
+// Doesn't execute any mapping actions on the additional matches.
+void SymbolMapper::CheckUniqueMatch(SymbolMappings::Mapping const& mapping, uint8_t const* firstMatch, uint8_t const* memEnd)
+{
+    constexpr uint32_t MaxReportedMatches = 5;
+    uint32_t extraMatches{ 0 };
+
+    auto start = firstMatch + 1;
+    mapping.Pattern.Scan(start, memEnd - start, [&](uint8_t const* match) -> Pattern::ScanAction {
+        if (EvaluateSymbolConditions(mapping, match)) {
+            if (extraMatches++ < MaxReportedMatches) {
+                WARN("Mapping '%s' is ambiguous: using match at %p, but pattern also matches at %p",
+                    mapping.Name.c_str(), firstMatch, match);
+            }
+        }
+
+        return Pattern::ScanAction::Continue;
+    });
+
+    if (extraMatches > MaxReportedMatches) {
+        WARN("Mapping '%s' is ambiguous: %u additional matches in total", mapping.Name.c_str(), extraMatches);
+    }
+}
+#endif
+
 std::optional<uint8_t const*> SymbolMapper::ResolveRef(SymbolMappings::Reference const& ref, uint8_t const* match)
 {
     if (match == nullptr) return {};
@@ -882,20 +919,20 @@ bool SymbolMapper::MapSymbol(SymbolMappings::Mapping & mapping, uint8_t const * 
     bool mapped = false,
         hasMatches = false,
         hasCallbacks = false;
-    mapping.Pattern.Scan(memStart, memSize, [this, &mapping, &mapped, &hasMatches, &hasCallbacks](const uint8_t * match) -> Pattern::ScanAction {
-        bool matching{ true };
-        for (auto const& condition : mapping.Conditions) {
-            if (!EvaluateSymbolCondition(condition, match)) {
-                matching = false;
-                break;
-            }
-        }
-
-        if (matching) {
+#if defined(_DEBUG)
+    // Set if the scan finished on the very first match. Mappings that requested additional matches
+    // via TryNext are expected to match multiple locations.
+    uint8_t const* onlyMatch{ nullptr };
+#endif
+    mapping.Pattern.Scan(memStart, memSize, [&](const uint8_t * match) -> Pattern::ScanAction {
+        if (EvaluateSymbolConditions(mapping, match)) {
 #if defined(DEBUG_MAPPINGS)
             DEBUG("\tMatch: [%p]", match);
 #endif
 
+#if defined(_DEBUG)
+            bool isFirstMatch = !hasMatches;
+#endif
             hasMatches = true;
             auto patternAction{ Pattern::ScanAction::Finish };
             for (auto const& target : mapping.Targets) {
@@ -920,11 +957,23 @@ bool SymbolMapper::MapSymbol(SymbolMappings::Mapping & mapping, uint8_t const * 
                 }
             }
 
+#if defined(_DEBUG)
+            if (isFirstMatch && patternAction == Pattern::ScanAction::Finish) {
+                onlyMatch = match;
+            }
+#endif
+
             return patternAction;
         } else {
             return {};
         }
     });
+
+#if defined(_DEBUG)
+    if (onlyMatch != nullptr) {
+        CheckUniqueMatch(mapping, onlyMatch, memStart + memSize);
+    }
+#endif
 
     if (!mapped) {
         if (!hasMatches) {

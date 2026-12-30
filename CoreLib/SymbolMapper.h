@@ -293,6 +293,10 @@ private:
 
     std::optional<uint8_t const*> ResolveRef(SymbolMappings::Reference const& ref, uint8_t const* match);
     bool EvaluateSymbolCondition(SymbolMappings::Condition const& cond, uint8_t const* match);
+    bool EvaluateSymbolConditions(SymbolMappings::Mapping const& mapping, uint8_t const* match);
+#if defined(_DEBUG)
+    void CheckUniqueMatch(SymbolMappings::Mapping const& mapping, uint8_t const* firstMatch, uint8_t const* memEnd);
+#endif
     MappingResult ExecSymbolMappingAction(SymbolMappings::Target const& target, uint8_t const* match);
     bool UpdatePatchReference(SymbolMappings::Patch& patch, uint8_t const* match);
 };
