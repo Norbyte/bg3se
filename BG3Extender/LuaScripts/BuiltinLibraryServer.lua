@@ -32,7 +32,7 @@ if Ext.Debug.IsDeveloperMode() then
         if e.ToState == "Running" then
             local args = Ext.Utils.GetCommandLineParams()
             for i,arg in pairs(args) do
-                if arg == "-ext:servertest" then
+                if arg == "-ext:servertest" and Ext.Test ~= nil then
                     Ext.Test.RunTests()
                 end
             end

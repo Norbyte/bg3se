@@ -43,7 +43,8 @@ private:
 };
 
 class EntityProxyMetatable : public LightCppValueMetatable<EntityProxyMetatable>,
-    public Indexable, public OpaqueIndexable, public Stringifiable, public EqualityComparable, public LessThanComparable
+    public Indexable, public OpaqueIndexable, public Iterable, public OpaqueIterable,
+    public Stringifiable, public EqualityComparable, public LessThanComparable
 {
 public:
     static constexpr MetatableTag MetaTag = MetatableTag::Entity;
@@ -62,6 +63,8 @@ public:
     }
 
     static int Index(lua_State* L, CppValueOpaque* self);
+    // pairs(entity): the components the entity has, as name -> component (upstream issue 178)
+    static int OpaquePairs(lua_State* L, CppValueOpaque* self);
     static int ToString(lua_State* L, CppObjectMetadata& self);
     static bool IsEqual(lua_State* L, CppObjectMetadata& self, int otherIndex);
     static bool IsLessThan(lua_State* L, CppObjectMetadata& self, int otherIndex);
