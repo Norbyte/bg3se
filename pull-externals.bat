@@ -42,6 +42,9 @@ cd ..
 rem ##### LUA #####
 
 git clone https://github.com/Norbyte/lua-dos lua
+cd lua
+git reset --hard 38d28dc273bedfe65efffbe80d82edad7a83762f
+cd ..
 
 rem ##### LZ4 #####
 

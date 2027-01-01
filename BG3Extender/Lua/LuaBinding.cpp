@@ -530,6 +530,7 @@ State::State(ExtensionStateBase& state, uint32_t generationId, ContextType conte
 {
     GetExtra(L.L)->State = this;
     GetExtra(L.L)->CurrentLifetime = LifetimeHandle{};
+    metatableManager_.BindToState(L.L);
     OpenLibs();
 }
 

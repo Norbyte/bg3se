@@ -23,6 +23,9 @@ public:
     CppMetatableManager();
     void RegisterMetatable(MetatableTag tag, CMetatable* mt);
     CMetatable* GetMetatable(MetatableTag tag);
+    // Lets the Lua VM look up metatables directly instead of calling LuaCppGetLightMetatable().
+    // The manager must outlive the Lua state.
+    void BindToState(lua_State* L);
 
     static CppMetatableManager& FromLua(lua_State* L);
 

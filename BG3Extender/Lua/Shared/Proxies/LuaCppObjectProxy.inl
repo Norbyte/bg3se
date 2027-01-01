@@ -59,6 +59,11 @@ CMetatable* CppMetatableManager::GetMetatable(MetatableTag tag)
     return metatables_[(int)tag];
 }
 
+void CppMetatableManager::BindToState(lua_State* L)
+{
+    lua_setup_cppmetatables(L, metatables_.data(), metatables_.size());
+}
+
 CppMetatableManager& CppMetatableManager::FromLua(lua_State* L)
 {
     return State::FromLua(L)->GetMetatableManager();
