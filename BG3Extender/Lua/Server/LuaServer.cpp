@@ -115,6 +115,8 @@ namespace bg3se::esv::lua
             // FIXME - HANDLE IN SERVER LOGIC!
             gExtender->GetServer().Osiris().GetCustomFunctionManager().ClearDynamicEntries();
         }
+
+        CloseState();
     }
 
     void ServerState::Initialize()

@@ -20,6 +20,11 @@ public:
     void Push(lua_State* L, int32_t i);
     int32_t GetGlobalIndex(int32_t i);
 
+    // Must be called right before lua_close(). References can still be released afterwards (both by
+    // C++ objects destroyed by lua_close() and by objects that outlive the Lua state), but this no longer
+    // touches the registry, as it is freed together with the state.
+    void OnStateClosing();
+
 private:
     struct GlobalEntry
     {

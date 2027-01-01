@@ -51,12 +51,20 @@ uint32_t GlobalRefManager::DecRef(int32_t i)
     se_assert(ref_[i].RefCount > 0);
 
     if (--ref_[i].RefCount == 0) {
-        EnterVMCheck(L_);
-        luaL_unref(L_, LUA_REGISTRYINDEX, ref_[i].Index);
+        if (L_) {
+            EnterVMCheck(L_);
+            luaL_unref(L_, LUA_REGISTRYINDEX, ref_[i].Index);
+        }
+
         freeList_.push(i);
     }
 
     return ref_[i].RefCount;
+}
+
+void GlobalRefManager::OnStateClosing()
+{
+    L_ = nullptr;
 }
 
 void GlobalRefManager::Push(lua_State* L, int32_t i)

@@ -414,22 +414,32 @@ LuaStateWrapper::LuaStateWrapper(ExtensionStateBase& state)
 
 LuaStateWrapper::~LuaStateWrapper()
 {
+    Close();
+}
+
+void LuaStateWrapper::Close()
+{
+    if (!L) return;
+
 #if !defined(NDEBUG) || defined(SE_RELEASE_ASSERTS)
     auto ctx = GetCurrentContextType();
     se_assert(ctx != ContextType::None);
+    se_assert((ctx == ContextType::Server ? DebugServerVM : DebugClientVM) == L->l_G);
+#endif
 
+    lua_close(L);
+    L = nullptr;
+
+#if !defined(NDEBUG) || defined(SE_RELEASE_ASSERTS)
+    // __gc handlers called by lua_close() can still enter the VM, so EnterVMCheck() must pass until it returns
     if (ctx == ContextType::Server) {
-        se_assert(DebugServerVM == L->l_G);
         DebugServerState = nullptr;
         DebugServerVM = nullptr;
     } else {
-        se_assert(DebugClientVM == L->l_G);
         DebugClientState = nullptr;
         DebugClientVM = nullptr;
     }
 #endif
-
-    lua_close(L);
 }
 
 #if USE_OPTICK
@@ -524,7 +534,15 @@ State::State(ExtensionStateBase& state, uint32_t generationId, ContextType conte
 }
 
 State::~State()
-{}
+{
+    CloseState();
+}
+
+void State::CloseState()
+{
+    globals_.OnStateClosing();
+    L.Close();
+}
 
 
 lua::EventSubscriberHints& State::GetEventHints()

@@ -49,6 +49,8 @@ namespace bg3se::lua
         LuaStateWrapper(ExtensionStateBase& state);
         ~LuaStateWrapper();
 
+        void Close();
+
         inline operator lua_State* () const
         {
             return L;
@@ -340,6 +342,8 @@ namespace bg3se::lua
         static std::optional<int> LoadScript(lua_State* L, StringView script, StringView name, int globalsIdx = 0);
 
     protected:
+        // Must be destroyed after the Lua state, as the VM references the metatable list until lua_close()
+        CppMetatableManager metatableManager_;
         LuaStateWrapper L;
         ContextType contextType_;
         bool startupDone_{ false };
@@ -350,7 +354,6 @@ namespace bg3se::lua
         LifetimePool lifetimePool_;
         LifetimeStack lifetimeStack_;
 
-        CppMetatableManager metatableManager_;
         GlobalRefManager globals_;
         CustomPropertyManager customProperties_;
 #if USE_OPTICK
@@ -368,6 +371,9 @@ namespace bg3se::lua
         HashMap<FixedString, FixedString> heldDialogs_;
 
         void OpenLibs();
+        // Closes the Lua state while everything that __gc handlers can access is still alive.
+        // Subclasses must call this at the end of their destructor, before their members are destroyed.
+        void CloseState();
         EventResult DispatchEvent(EventBase& evt, FixedString const& eventName, bool canPreventAction, RestrictionFlag restrictions);
     };
 

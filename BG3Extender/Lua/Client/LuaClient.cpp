@@ -63,6 +63,8 @@ ClientState::~ClientState()
             debugger->ClientStateDeleted();
         }
     }
+
+    CloseState();
 }
 
 void ClientState::Initialize()
