@@ -19242,6 +19242,7 @@ Osi = {}
 --- @field Hideable boolean
 --- @field HighlightHoveredColumn boolean
 --- @field InnerWidth number
+--- @field MinAutoColumnWidth number
 --- @field NoBordersInBody boolean
 --- @field NoBordersInBodyUntilResize boolean
 --- @field NoClip boolean

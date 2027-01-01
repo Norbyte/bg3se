@@ -1,5 +1,7 @@
 #include <stdafx.h>
 
+#include <cmath>
+
 #include <Extender/Client/IMGUI/IMGUI.h>
 #include <Extender/Client/IMGUI/Objects.h>
 #include <Extender/Client/IMGUI/DrawList.h>
@@ -1260,10 +1262,45 @@ void Table::StyledRender(DrawingContext& context)
 bool Table::BeginRender(DrawingContext& context)
 {
     // Handle possible discrepancy between Columns and # of items in ColumnDefs (use whichever is higher).
-    // IMGUI will crash if we try to add more columns than the col count in BeginTable()
+    // IMGUI will crash if we try to add more columns than the col count in BeginTable().
     auto cols = std::max(Columns, ColumnDefs.size());
 
-    rendering_ = ImGui::BeginTable(Label.c_str(), (int)cols, (ImGuiTableFlags)Flags, context.Scale(ToImVec(Size)), InnerWidth);
+    auto flags = (ImGuiTableFlags)Flags;
+    auto size = context.Scale(ToImVec(Size));
+    auto minColumn = context.Scale(MinAutoColumnWidth);
+    auto sizing = flags & ImGuiTableFlags_SizingMask_;
+    // Auto-width tables are borderless flow tables of equal stretch columns (no ColumnDefs, header, freeze, scroll, resize, or explicit width).
+    constexpr ImGuiTableFlags incompatible = ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY
+        | ImGuiTableFlags_Resizable | ImGuiTableFlags_Reorderable | ImGuiTableFlags_Hideable
+        | ImGuiTableFlags_Sortable | ImGuiTableFlags_BordersV | ImGuiTableFlags_NoPadInnerX
+        | ImGuiTableFlags_PadOuterX | ImGuiTableFlags_NoHostExtendX;
+    if (std::isfinite(minColumn) && minColumn > 0.0f && Columns > 0 && size.x == 0.0f && ColumnDefs.empty()
+        && (sizing == 0 || sizing == ImGuiTableFlags_SizingStretchSame)
+        && !(ImGui::GetCurrentWindow()->Flags & ImGuiWindowFlags_AlwaysAutoResize)
+        && !ShowHeader && !FreezeRows && !FreezeCols && !OptimizedDraw && !(flags & incompatible)) {
+        auto const& style = ImGui::GetStyle();
+        auto width = ImTrunc(ImGui::GetContentRegionAvail().x);
+        auto minWidth = std::max(std::ceil(minColumn), std::max(1.0f, style.FramePadding.x));
+        // Borderless table: ImGui reserves two CellPadding.x values between adjacent columns.
+        auto gap = 2.0f * style.CellPadding.x;
+        cols = 1;
+        auto maxColumns = std::min<uint32_t>(Columns, IMGUI_TABLE_MAX_COLUMNS - 1);
+        while (cols < maxColumns) {
+            auto next = cols + 1;
+            auto required = next * minWidth + cols * gap;
+            // A taller, narrower layout can add a scrollbar. Don't switch back and forth at its edge.
+            if (lastAutoColumns_ != 0 && next > lastAutoColumns_) {
+                required += style.ScrollbarSize + 1.0f;
+            }
+            if (!(width >= required)) break;
+            cols = next;
+        }
+        lastAutoColumns_ = cols;
+    } else {
+        lastAutoColumns_ = 0;
+    }
+
+    rendering_ = ImGui::BeginTable(Label.c_str(), (int)cols, flags, size, InnerWidth);
 
     if (rendering_) {
         for (auto const& def : ColumnDefs) {
