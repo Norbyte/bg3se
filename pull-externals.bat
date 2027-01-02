@@ -1,4 +1,4 @@
-if "%VCToolsInstallDir%"=="" goto end
+if "%VCToolsInstallDir%"=="" goto no_msvc
 
 pushd .
 cd External
@@ -69,8 +69,8 @@ tar -xf protoc.zip -C protoc/
 git clone https://github.com/protocolbuffers/protobuf --branch v36.1
 cmake -DCMAKE_CXX_STANDARD=23 -DCMAKE_CXX_FLAGS="/DWIN32 /D_WINDOWS /EHsc /D_ITERATOR_DEBUG_LEVEL=0" -S protobuf -B protobuf-build
 cd protobuf-build
-msbuild protobuf.slnx "/p:Configuration=Debug" /target:libprotobuf-lite /m /nologo /consoleloggerparameters:summary
-msbuild protobuf.slnx "/p:Configuration=Release" /target:libprotobuf-lite /m /nologo /consoleloggerparameters:summary
+msbuild protobuf.slnx "/p:Configuration=Debug" "/p:ForceImportBeforeCppTargets=%~dp0protobuf-merge-deps.props" /target:libprotobuf-lite /m /nologo /consoleloggerparameters:summary
+msbuild protobuf.slnx "/p:Configuration=Release" "/p:ForceImportBeforeCppTargets=%~dp0protobuf-merge-deps.props" /target:libprotobuf-lite /m /nologo /consoleloggerparameters:summary
 cd ..
 
 rem ##### RAPIDJSON #####
@@ -117,4 +117,4 @@ exit /b
 :no_msvc
 echo pull-externals.bat must be invoked from the MSVC x64 Native Tools commandline prompt
 pause
-exit /b
+exit /b 1

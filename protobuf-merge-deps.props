@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Imported into the protobuf build by pull-externals.bat (via ForceImportBeforeCppTargets).
+  MSBuild doesn't merge dependencies into static libraries by default; the extender only links
+  libprotobuf-lite.lib, so abseil and utf8_range must be merged into it.
+-->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemDefinitionGroup Condition="'$(MSBuildProjectName)'=='libprotobuf-lite'">
+    <ProjectReference>
+      <LinkLibraryDependencies>true</LinkLibraryDependencies>
+    </ProjectReference>
+  </ItemDefinitionGroup>
+</Project>
